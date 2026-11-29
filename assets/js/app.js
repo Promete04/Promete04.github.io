@@ -2,409 +2,544 @@
  * ==========================================
  *             APP LOGIC
  * ==========================================
- * 
+ *
  * This file handles the interactivity of the website:
- * - Rendering sections (Home, Projects, CV, Blog)
+ * - Routing between sections (Home, Projects, Resume, Blog) via ?section=…&id=…
  * - Theme toggling (Dark/Light mode)
- * - Search functionality
- * 
+ * - Command palette search (press "/" or Ctrl+K)
+ * - Mobile menu
+ *
  * You generally do not need to edit this file unless you want to change HOW the site works.
+ * All content lives in data.js.
  */
 
 const app = document.getElementById('app');
-const themeIcon = document.getElementById('theme-icon');
-const themeIconMobile = document.getElementById('theme-icon-mobile');
+
+// ==========================================
+//             HELPERS
+// ==========================================
+
+const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const stripTags = html => html.replace(/<[^>]+>/g, ' ');
+
+const postSlug = post => slugify(post.title);
+const postDate = post => post.entries.reduce((max, e) => e.date > max ? e.date : max, '');
+const entryId = entry => slugify(entry.title);
+const findPost = id => blogPosts.find(p => postSlug(p) === String(id) || p.id === Number(id));
+const postHref = id => { const p = findPost(id); return p ? `?section=blog&id=${postSlug(p)}` : '?section=blog'; };
+const entryHref = (post, entry) => `?section=blog&id=${postSlug(post)}#${entryId(entry)}`;
+const projectHref = project => `?section=projects#${slugify(project.title)}`;
+const sortedPosts = () => [...blogPosts].sort((a, b) => postDate(b).localeCompare(postDate(a)));
+const latestEntries = n => blogPosts
+    .flatMap(post => post.entries.map(entry => ({ post, entry })))
+    .sort((a, b) => b.entry.date.localeCompare(a.entry.date))
+    .slice(0, n);
+
+// Status dot colours; the status text is always shown next to the dot
+const statusDot = { 'ongoing': 'bg-emerald-500', 'in progress': 'bg-sky-500', 'shipped': 'bg-stone-700 dark:bg-stone-300' };
+
+// "Site" links from profile: GitHub, LinkedIn, and email when set
+function profileLinks(cls) {
+    return [
+        profile.github && `<a href="${profile.github}" aria-label="GitHub" class="${cls}">${icon('github')}</a>`,
+        profile.linkedin && `<a href="${profile.linkedin}" aria-label="LinkedIn" class="${cls}">${icon('linkedin')}</a>`,
+        profile.email && `<a href="mailto:${profile.email}" aria-label="Email" class="${cls}">${icon('mail')}</a>`,
+    ].filter(Boolean).join('');
+}
+
+document.getElementById('footer-links').innerHTML = profileLinks(
+    'w-11 h-11 inline-flex items-center justify-center text-stone-500 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500 transition');
 
 // ==========================================
 //             THEME MANAGEMENT
 // ==========================================
+// The initial theme is applied by the inline script in <head> to avoid a flash.
+
+function syncThemeUI() {
+    const isDark = document.documentElement.classList.contains('dark');
+    document.querySelectorAll('.theme-icon').forEach(u => u.setAttribute('href', isDark ? '#i-sun' : '#i-moon'));
+    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} theme`));
+}
 
 function toggleTheme() {
-    const html = document.documentElement;
-    const isDark = html.classList.contains('dark');
-
-    if (isDark) {
-        html.classList.remove('dark');
-        updateIcons('moon');
-        localStorage.setItem('theme', 'light');
-    } else {
-        html.classList.add('dark');
-        updateIcons('sun');
-        localStorage.setItem('theme', 'dark');
-    }
+    const isDark = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('theme', isDark ? 'dark' : 'light'); } catch (e) { }
+    syncThemeUI();
 }
 
-function updateIcons(type) {
-    const iconClass = type === 'sun' ? "fas fa-sun" : "fas fa-moon";
-    if (themeIcon) themeIcon.className = iconClass;
-    if (themeIconMobile) themeIconMobile.className = iconClass;
-}
-
-// Init Theme
-if (localStorage.getItem('theme') === 'light') {
-    document.documentElement.classList.remove('dark');
-    updateIcons('moon');
-} else {
-    updateIcons('sun');
-}
+document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', toggleTheme));
+syncThemeUI();
 
 // ==========================================
-//             SEARCH LOGIC
+//             ROUTING
 // ==========================================
 
-function handleSearch(query) {
-    if (!query || query.trim() === '') {
-        renderSection('home');
-        return;
+const sections = ['home', 'projects', 'resume', 'blog'];
+let renderedSearch = null;
+
+function route() {
+    // Only re-render when the page changed; a hash change (e.g. a table-of-contents link) just scrolls
+    const fresh = location.search !== renderedSearch;
+    if (fresh) {
+        const params = new URLSearchParams(location.search);
+        let section = params.get('section') || 'home';
+        if (section === 'cv') section = 'resume'; // keep old links working
+        if (!sections.includes(section)) section = 'home';
+        renderSection(section, params.get('id'));
+        renderedSearch = location.search;
     }
 
-    const lowerQuery = query.toLowerCase();
-
-    // Filter Projects
-    const matchedProjects = projects.filter(p =>
-        p.title.toLowerCase().includes(lowerQuery) ||
-        p.description.toLowerCase().includes(lowerQuery) ||
-        p.stack.some(s => s.toLowerCase().includes(lowerQuery))
-    );
-
-    // Filter Blog
-    const matchedBlogs = blogPosts.filter(b =>
-        b.title.toLowerCase().includes(lowerQuery) ||
-        b.excerpt.toLowerCase().includes(lowerQuery)
-    );
-
-    renderSearchResults(matchedProjects, matchedBlogs, query);
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target) target.scrollIntoView();
+    else if (fresh) window.scrollTo(0, 0);
 }
 
-function renderSearchResults(projects, blogs, query) {
-    let html = `
-        <div class="mb-8">
-            <h2 class="text-2xl font-bold text-slate-900 dark:text-white mb-2">Search Results for "<span class="text-brand-500">${query}</span>"</h2>
-            <p class="text-gray-500 text-sm">Found ${projects.length} projects and ${blogs.length} articles.</p>
-        </div>
-    `;
-
-    if (projects.length > 0) {
-        html += `<h3 class="text-xl font-bold text-slate-800 dark:text-slate-200 mb-4 border-b border-gray-700 pb-2">Projects</h3>
-                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">`;
-        projects.forEach(p => {
-            html += `
-                <div class="bg-white dark:bg-dark-surface p-4 rounded border border-gray-200 dark:border-slate-700">
-                    <h4 class="font-bold text-slate-900 dark:text-white">${p.title}</h4>
-                    <p class="text-sm text-gray-600 dark:text-slate-400 mt-1">${p.description}</p>
-                </div>
-            `;
-        });
-        html += `</div>`;
-    }
-
-    if (blogs.length > 0) {
-        html += `<h3 class="text-xl font-bold text-slate-800 dark:text-slate-200 mb-4 border-b border-gray-700 pb-2">Blog Posts</h3>
-                 <div class="space-y-4">`;
-        blogs.forEach(b => {
-            html += `
-                <div class="bg-white dark:bg-dark-surface p-4 rounded border border-gray-200 dark:border-slate-700 cursor-pointer hover:border-brand-500" onclick="renderSection('blog', ${b.id})">
-                    <h4 class="font-bold text-slate-900 dark:text-white">${b.title}</h4>
-                    <p class="text-sm text-gray-600 dark:text-slate-400 mt-1">${b.excerpt}</p>
-                </div>
-            `;
-        });
-        html += `</div>`;
-    }
-
-    if (projects.length === 0 && blogs.length === 0) {
-        html += `<div class="text-center py-10 text-gray-500">No results found.</div>`;
-    }
-
-    app.innerHTML = html;
+function navigate(url) {
+    history.pushState(null, '', url);
+    closeMenu();
+    if (palette.open) palette.close();
+    route();
+    // Tell screen readers the page changed, and count the view (GoatCounter only counts the first load itself)
+    app.querySelector('h1')?.focus({ preventScroll: true });
+    window.goatcounter?.count?.({ path: location.pathname + location.search });
 }
 
-// ==========================================
-//             RENDERING LOGIC
-// ==========================================
+// Internal links are plain <a href="?section=…"> so middle-click / new tab work;
+// a normal left click is handled here without a page reload.
+document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="?"]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    navigate(a.href);
+});
 
-function renderSection(section, dataId = null, pushHistory = true) {
-    // Clear Search input if switching sections manually
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput && !dataId) searchInput.value = '';
+window.addEventListener('popstate', route);
 
-    // Update Nav Active State
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        const isActive = btn.textContent.toLowerCase().includes(section);
-        btn.className = `nav-btn px-3 py-2 rounded text-sm font-medium transition ${isActive
-            ? 'text-brand-600 dark:text-brand-500 bg-brand-900 bg-opacity-10'
-            : 'text-gray-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-500'
-            }`;
+function renderSection(section, id) {
+    document.querySelectorAll('.nav-link').forEach(link => {
+        if (link.dataset.section === section) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
     });
 
-    app.innerHTML = '';
     app.classList.remove('fade-in');
-    void app.offsetWidth; // Trigger reflow
+    void app.offsetWidth; // restart the fade animation
     app.classList.add('fade-in');
 
-    if (section === 'home') renderHome();
-    else if (section === 'projects') renderProjects();
-    else if (section === 'cv') renderCV();
-    else if (section === 'blog') renderBlog(dataId);
-
-    // HISTORY API INTEGRATION
-    if (pushHistory) {
-        const url = new URL(window.location);
-        url.searchParams.set('section', section);
-        if (dataId) {
-            url.searchParams.set('id', dataId);
-        } else {
-            url.searchParams.delete('id');
-        }
-        window.history.pushState({ section, dataId }, '', url);
-    }
+    const title = { home: renderHome, projects: renderProjects, resume: renderResume, blog: renderBlog }[section](id);
+    document.title = title ? `${title} · ${profile.name}` : `${profile.name} · Embedded & Hardware Security`;
 }
 
-// Shared "$ ls ~/path" style header for each section
-function sectionHeader(title, path) {
+// ==========================================
+//             MOBILE MENU
+// ==========================================
+
+const menuBtn = document.getElementById('menu-btn');
+const mobileMenu = document.getElementById('mobile-menu');
+
+function setMenu(open) {
+    mobileMenu.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    document.getElementById('menu-icon').setAttribute('href', open ? '#i-close' : '#i-menu');
+}
+const closeMenu = () => setMenu(false);
+
+menuBtn.addEventListener('click', () => setMenu(mobileMenu.hidden));
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !mobileMenu.hidden) { closeMenu(); menuBtn.focus(); }
+});
+
+// ==========================================
+//             COMMAND PALETTE
+// ==========================================
+
+const palette = document.getElementById('palette');
+const paletteInput = document.getElementById('palette-input');
+const paletteList = document.getElementById('palette-list');
+let paletteItems = [];
+let activeIndex = 0;
+
+function allPaletteEntries() {
+    return [
+        ...sections.map(s => ({ label: `~/${s}`, kind: 'section', href: `?section=${s}`, text: s })),
+        ...projects.map(p => ({ label: p.title, kind: 'project', href: projectHref(p), text: `${p.title} ${p.description} ${Object.values(p.specs || {}).join(' ')}` })),
+        ...sortedPosts().map(p => ({ label: p.title, kind: 'post', href: postHref(p.id), text: `${p.title} ${p.excerpt}` })),
+        ...latestEntries(Infinity).map(({ post, entry }) => ({ label: entry.title, kind: 'entry', href: entryHref(post, entry), text: `${entry.title} ${stripTags(entry.body)}` })),
+    ];
+}
+
+function renderPalette() {
+    const terms = paletteInput.value.toLowerCase().split(/\s+/).filter(Boolean);
+    paletteItems = allPaletteEntries().filter(item => terms.every(t => item.text.toLowerCase().includes(t)));
+    activeIndex = Math.min(activeIndex, Math.max(paletteItems.length - 1, 0));
+
+    if (paletteItems.length === 0) {
+        paletteList.innerHTML = `<li class="px-3 py-6 text-center text-sm text-stone-500 dark:text-stone-400">No matches</li>`;
+        paletteInput.removeAttribute('aria-activedescendant');
+        return;
+    }
+
+    paletteList.innerHTML = paletteItems.map((item, i) => `
+        <li id="pal-${i}" role="option" aria-selected="${i === activeIndex}" data-index="${i}"
+            class="flex items-center justify-between gap-3 px-3 py-2 rounded cursor-pointer text-sm ${i === activeIndex ? 'bg-brand-900 text-brand-700 dark:text-brand-500' : 'text-stone-700 dark:text-stone-300'}">
+            <span class="truncate">${item.label}</span>
+            <span class="font-mono text-xs text-stone-500 dark:text-stone-400 shrink-0">${item.kind}</span>
+        </li>`).join('');
+    paletteInput.setAttribute('aria-activedescendant', `pal-${activeIndex}`);
+    document.getElementById(`pal-${activeIndex}`).scrollIntoView({ block: 'nearest' });
+}
+
+function openPalette() {
+    closeMenu();
+    paletteInput.value = '';
+    activeIndex = 0;
+    renderPalette();
+    palette.showModal();
+    paletteInput.focus();
+}
+
+paletteInput.addEventListener('input', () => { activeIndex = 0; renderPalette(); });
+paletteInput.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!paletteItems.length) return;
+        activeIndex = (activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + paletteItems.length) % paletteItems.length;
+        renderPalette();
+    } else if (e.key === 'Enter' && paletteItems[activeIndex]) {
+        e.preventDefault();
+        navigate(paletteItems[activeIndex].href);
+    }
+});
+paletteList.addEventListener('click', e => {
+    const li = e.target.closest('[data-index]');
+    if (li) navigate(paletteItems[Number(li.dataset.index)].href);
+});
+palette.addEventListener('click', e => { if (e.target === palette) palette.close(); }); // backdrop click
+
+document.querySelectorAll('[data-open-palette]').forEach(b => b.addEventListener('click', openPalette));
+document.addEventListener('keydown', e => {
+    const typing = e.target.closest('input, textarea, [contenteditable="true"]');
+    if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        if (!palette.open) openPalette();
+    }
+});
+
+// ==========================================
+//             RENDERING
+// ==========================================
+// Each render function fills #app and returns the page title (or nothing for the default title).
+
+// "$ ls ~/path" prompt above the page heading
+function pageHeader(title, command, intro = '') {
     return `
-        <div class="border-b border-gray-200 dark:border-slate-800 pb-4 mb-10">
-            <p class="prompt text-sm font-mono text-gray-500 dark:text-slate-500 mb-2">ls ${path}</p>
-            <h2 class="text-3xl font-bold text-slate-900 dark:text-white">${title}</h2>
+        <header class="mb-10 pb-6 border-b border-stone-200 dark:border-stone-800">
+            <p class="prompt mb-2">${command}</p>
+            <h1 tabindex="-1" class="text-3xl font-semibold tracking-tight text-stone-900 dark:text-white focus:outline-none">${title}</h1>
+            ${intro ? `<p class="mt-2 text-stone-600 dark:text-stone-400">${intro}</p>` : ''}
+        </header>
+    `;
+}
+
+// Heading row for a block on the home page, with a "see all" link
+function blockHeader(title, href, linkText) {
+    return `
+        <div class="flex items-baseline justify-between gap-4 mb-4">
+            <h2 class="label">${title}</h2>
+            <a href="${href}" class="link font-mono text-xs inline-flex items-center gap-1 py-3.5 -my-3.5">${linkText} ${icon('arrow-right')}</a>
         </div>
     `;
 }
 
-// Typewriter effect; a new call cancels any typing still in progress
-let typingRun = 0;
-function typeText(el, text, speed = 35) {
-    const run = ++typingRun;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        el.textContent = text;
-        return;
-    }
-    el.textContent = '';
-    let i = 0;
-    (function step() {
-        if (run !== typingRun || i >= text.length) return;
-        el.textContent += text[i++];
-        setTimeout(step, speed);
-    })();
+function statusBadge(status) {
+    if (!status) return '';
+    return `<span class="inline-flex items-center gap-1.5 font-mono text-xs text-stone-600 dark:text-stone-400">
+        <span class="w-1.5 h-1.5 rounded-full ${statusDot[status] || 'bg-stone-400'}" aria-hidden="true"></span>${status}
+    </span>`;
 }
 
 function renderHome() {
     const focus = profile.currentFocus;
+    const focusPost = focus && findPost(focus.linkTarget);
 
     app.innerHTML = `
-        <div class="flex flex-col items-center py-6 sm:py-12">
-
-            <!-- Hero -->
-            <div class="flex flex-col sm:flex-row items-center gap-8 w-full max-w-3xl mb-12 reveal">
-                <div class="relative shrink-0">
-                    <img src="${profile.avatar}" alt="Profile" class="w-64 h-auto rounded-lg shadow-xl ring-2 ring-brand-500/40 bg-slate-100 dark:bg-slate-800">
-                    <span class="absolute -bottom-2 -right-2 flex items-center gap-1.5 text-xs font-mono px-2 py-1 rounded bg-white dark:bg-dark-surface border border-gray-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                        <span class="status-dot w-2 h-2 rounded-full bg-emerald-500"></span> online
-                    </span>
-                </div>
-                <div class="text-center sm:text-left">
-                    <p class="prompt font-mono text-sm text-gray-500 dark:text-slate-500 mb-2">whoami</p>
-                    <h1 class="text-4xl sm:text-5xl font-bold mb-4 tracking-tight text-slate-900 dark:text-white">
-                        ${profile.name}<span class="text-brand-600 dark:text-brand-500">.</span>
-                    </h1>
-                    <h2 class="text-lg sm:text-xl text-brand-600 dark:text-brand-500 font-medium min-h-[3.5rem] sm:min-h-0">
-                        <span class="text-gray-400 dark:text-slate-600">&gt;</span> <span id="typed-title"></span><span class="cursor"></span>
-                    </h2>
-                    <p class="text-sm text-gray-500 dark:text-slate-500 mt-2">${profile.tagline}</p>
+        <!-- Intro -->
+        <section class="flex flex-col sm:flex-row gap-6 sm:gap-10 sm:items-center mb-14">
+            <img src="${profile.avatar}" alt="Portrait of ${profile.name}" width="224" height="224"
+                class="w-36 h-36 sm:w-56 sm:h-56 object-cover rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-800 shrink-0">
+            <div>
+                <p class="prompt mb-2">whoami</p>
+                <h1 tabindex="-1" class="text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-white focus:outline-none">${profile.name}</h1>
+                <p class="mt-1 text-lg text-stone-600 dark:text-stone-400">${profile.title}</p>
+                <p class="mt-4 max-w-2xl leading-relaxed text-stone-700 dark:text-stone-300">${profile.shortBio}</p>
+                <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-xs text-stone-500 dark:text-stone-400">
+                    ${profile.location ? `<span class="inline-flex items-center gap-1.5">${icon('pin')} ${profile.location}</span>` : ''}
+                    <span class="flex -ml-3">${profileLinks('w-11 h-11 inline-flex items-center justify-center text-base hover:text-brand-600 dark:hover:text-brand-500 transition')}</span>
                 </div>
             </div>
+        </section>
 
-            <!-- Bio terminal -->
-            <div class="terminal w-full max-w-3xl mb-8 reveal" style="animation-delay: 0.1s">
-                <div class="terminal-bar">
-                    <span class="terminal-dot bg-red-500/80"></span>
-                    <span class="terminal-dot bg-amber-400/80"></span>
-                    <span class="terminal-dot bg-emerald-500/80"></span>
-                    <span class="ml-3 text-xs font-mono text-gray-500 dark:text-slate-500">guillermo@uah: ~</span>
-                </div>
-                <div class="p-6 sm:p-8 text-left">
-                    <p class="prompt font-mono text-sm text-gray-500 dark:text-slate-500 mb-4">cat about.txt</p>
-                    <p class="text-gray-600 dark:text-slate-400 leading-relaxed">
-                        ${profile.bio}
-                    </p>
-                    ${profile.quote ? `
-                    <p class="mt-6 text-sm text-gray-500 dark:text-slate-500 italic">
-                        <span class="text-brand-600 dark:text-brand-500 not-italic">//</span> "${profile.quote}" — ${profile.quoteAuthor}
-                    </p>
-                    ` : ''}
-                </div>
-            </div>
-
-            ${focus ? `
-            <!-- Current focus -->
-            <div onclick="renderSection('blog', ${focus.linkTarget})" class="card-glow cursor-pointer w-full max-w-3xl mb-12 p-6 rounded-lg border border-gray-200 dark:border-slate-800 hover:border-brand-500 dark:hover:border-brand-500 bg-white/70 dark:bg-dark-surface/70 text-left group reveal" style="animation-delay: 0.2s">
-                <p class="font-mono text-xs uppercase tracking-widest text-brand-600 dark:text-brand-500 mb-2 flex items-center gap-2">
-                    <span class="status-dot w-2 h-2 rounded-full bg-brand-500"></span> currently_building
+        ${focus ? `
+        <!-- Now -->
+        <section class="mb-14" aria-labelledby="now-title">
+            <a href="${postHref(focus.linkTarget)}" class="card group block p-6">
+                <p class="font-mono text-xs uppercase tracking-wider flex items-center gap-2 mb-3 text-brand-700 dark:text-brand-500">
+                    <span class="status-dot w-2 h-2 rounded-full bg-brand-500" aria-hidden="true"></span> Now
                 </p>
-                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">${focus.title}</h3>
-                <p class="text-gray-600 dark:text-slate-400 text-sm leading-relaxed mb-4">${focus.description}</p>
-                <span class="text-brand-600 dark:text-brand-500 text-sm font-bold flex items-center gap-1 group-hover:gap-2 transition-all">
-                    ${focus.linkText} <i class="fas fa-arrow-right text-xs"></i>
+                <h2 id="now-title" class="text-xl font-semibold text-stone-900 dark:text-white mb-2">${focus.title}</h2>
+                <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-4 max-w-2xl">${focus.description}</p>
+                <span class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-500 group-hover:gap-2 transition-all">
+                    ${focus.linkText} ${icon('arrow-right')}
                 </span>
-            </div>
-            ` : ''}
+            </a>
+        </section>` : ''}
 
-            <!-- Actions -->
-            <div class="flex flex-wrap justify-center gap-4 reveal" style="animation-delay: 0.3s">
-                <button onclick="renderSection('projects')" class="font-mono bg-brand-600 hover:bg-brand-500 text-white px-6 py-3 rounded-lg font-medium transition shadow-lg shadow-brand-500/20">
-                    ./projects
-                </button>
-                <button onclick="renderSection('cv')" class="font-mono bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 px-6 py-3 rounded-lg font-medium hover:border-brand-500 dark:hover:border-brand-500 transition">
-                    cat resume.md
-                </button>
-            </div>
-        </div>
+        <!-- Latest log entries -->
+        <section class="mb-14">
+            ${blockHeader('Latest log entries', '?section=blog', 'all posts')}
+            <ul class="border-t border-stone-200 dark:border-stone-800">
+                ${latestEntries(4).map(({ post, entry }) => `
+                <li class="border-b border-stone-200 dark:border-stone-800">
+                    <a href="${entryHref(post, entry)}" class="group grid sm:grid-cols-[6.5rem_1fr] gap-x-4 gap-y-0.5 py-3 items-baseline">
+                        <span class="font-mono text-xs text-stone-500 dark:text-stone-400">${entry.date}</span>
+                        <span>
+                            <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${entry.title}</span>
+                            <span class="block sm:inline sm:ml-2 text-sm text-stone-500 dark:text-stone-400">${post.title}</span>
+                        </span>
+                    </a>
+                </li>`).join('')}
+            </ul>
+        </section>
+
+        <!-- Projects index -->
+        <section>
+            ${blockHeader('Projects', '?section=projects', 'all projects')}
+            <ul class="border-t border-stone-200 dark:border-stone-800">
+                ${projects.map(p => `
+                <li class="border-b border-stone-200 dark:border-stone-800">
+                    <a href="${projectHref(p)}" class="group grid grid-cols-[3.5rem_1fr_auto] sm:grid-cols-[6.5rem_1fr_auto] gap-4 py-3 items-baseline">
+                        <span class="font-mono text-xs text-stone-500 dark:text-stone-400">${p.code || ''}</span>
+                        <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${p.title}</span>
+                        ${statusBadge(p.status)}
+                    </a>
+                </li>`).join('')}
+            </ul>
+        </section>
     `;
-
-    typeText(document.getElementById('typed-title'), profile.title);
 }
 
 function renderProjects() {
-    const grid = document.createElement('div');
-    // Masonry Layout using CSS Columns
-    grid.className = "columns-1 md:columns-2 gap-6 space-y-6";
+    // Cards without a photo sit two per row; if one is left over, it spans the row so no gap is left
+    const plain = projects.filter(p => !p.image);
+    const lastOdd = plain.length % 2 ? plain.at(-1) : null;
 
-    projects.forEach((project, i) => {
-        const slug = project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const cards = projects.map(project => {
+        const wide = project === lastOdd || Boolean(project.image);
+        const slug = slugify(project.title);
         const hasRepo = project.github && project.github.startsWith('http');
-        grid.innerHTML += `
-            <div class="card-glow reveal break-inside-avoid bg-white/80 dark:bg-dark-surface/80 p-6 rounded-lg border border-gray-200 dark:border-slate-700 hover:border-brand-500 dark:hover:border-brand-500 group shadow-sm" style="animation-delay: ${i * 0.08}s">
-                <p class="font-mono text-xs text-gray-400 dark:text-slate-600 mb-3">~/projects/<span class="text-brand-600 dark:text-brand-500">${slug}</span></p>
-                <div class="flex justify-between items-start mb-4">
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition">
-                        ${project.title}
-                    </h3>
-                    <div class="flex gap-3 text-gray-400">
-                        ${hasRepo ? `<a href="${project.github}" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-500" title="Repository"><i class="fab fa-github"></i></a>` : ''}
-                        ${project.relatedPostId ? `
-                            <button onclick="renderSection('blog', ${project.relatedPostId})" class="hover:text-brand-600 dark:hover:text-brand-500" title="Read Blog Post">
-                                <i class="fas fa-book"></i>
-                            </button>
-                        ` : ''}
-                    </div>
+        const post = project.relatedPostId && findPost(project.relatedPostId);
+        const specs = Object.entries(project.specs || {});
+
+        const body = `
+            <div class="p-6 flex flex-col flex-1 ${wide ? 'md:grid md:grid-cols-2 md:gap-x-8' : ''}">
+                <div>
+                <div class="flex justify-between items-center gap-3 mb-4">
+                    <span class="font-mono text-xs text-brand-700 dark:text-brand-500">${project.code || ''}</span>
+                    ${statusBadge(project.status)}
                 </div>
-                <p class="text-gray-600 dark:text-slate-400 mb-6 text-sm leading-relaxed">
-                    ${project.description}
-                </p>
-                <div class="flex flex-wrap gap-2 mb-4">
-                    ${project.stack.map(tech => `
-                        <span class="text-xs font-medium px-2.5 py-1 rounded bg-gray-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-gray-200 dark:border-slate-800 group-hover:border-brand-500/40 transition">
-                            <span class="text-brand-600 dark:text-brand-500">#</span>${tech}
-                        </span>
+                <h2 class="text-lg font-semibold text-stone-900 dark:text-white mb-2">
+                    ${post ? `<a href="${postHref(post.id)}" class="stretched hover:text-brand-600 dark:hover:text-brand-500 transition-colors">${project.title}</a>` : project.title}
+                </h2>
+                <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-5">${project.description}</p>
+                </div>
+                <div class="flex flex-col mt-auto ${wide ? 'md:mt-0 md:justify-center' : ''}">
+                ${specs.length ? `
+                <dl class="mt-auto grid grid-cols-[6rem_1fr] text-sm border-t border-stone-200 dark:border-stone-800">
+                    ${specs.map(([k, v]) => `
+                        <dt class="label py-2 border-b border-stone-100 dark:border-stone-800/60">${k}</dt>
+                        <dd class="py-2 border-b border-stone-100 dark:border-stone-800/60 text-stone-700 dark:text-stone-300">${v}</dd>
                     `).join('')}
+                </dl>` : ''}
+                <div class="flex items-center justify-between gap-4 mt-4 text-sm">
+                    ${post ? `<span class="inline-flex items-center gap-1 font-medium text-brand-600 dark:text-brand-500">Read the log ${icon('arrow-right')}</span>` : '<span></span>'}
+                    ${hasRepo ? `<a href="${project.github}" target="_blank" rel="noopener" class="relative z-10 inline-flex items-center gap-1.5 py-3 -my-3 text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500">${icon('github')} Source</a>` : ''}
+                </div>
                 </div>
             </div>
         `;
-    });
 
-    app.innerHTML = sectionHeader('Discover what I am fiddling with', '~/projects');
-    app.appendChild(grid);
+        // A project with a photo gets a full-width card, photo on top
+        return project.image ? `
+            <article id="${slug}" class="card relative scroll-mt-24 overflow-hidden md:col-span-2 flex flex-col">
+                <img src="${project.image}" alt="${project.imageAlt || ''}" loading="lazy" class="w-full aspect-[2/1] object-cover border-b border-stone-200 dark:border-stone-800">
+                ${body}
+            </article>`
+            : `<article id="${slug}" class="card relative scroll-mt-24 flex flex-col ${wide ? 'md:col-span-2' : ''}">${body}</article>`;
+    }).join('');
+
+    app.innerHTML = pageHeader('Projects', 'ls ~/projects', 'Discover what I am fiddling with.')
+        + `<div class="grid grid-cols-1 md:grid-cols-2 gap-6">${cards}</div>`;
+    return 'Projects';
 }
 
-function renderCV() {
-    const container = document.createElement('div');
-    container.className = "max-w-3xl mx-auto";
-
-    experience.forEach((job, i) => {
-        container.innerHTML += `
-            <div class="reveal relative pl-8 border-l border-gray-200 dark:border-slate-700 pb-10 last:pb-0" style="animation-delay: ${i * 0.1}s">
-                <div class="${i === 0 ? 'status-dot ' : ''}absolute -left-1.5 top-1.5 w-3 h-3 bg-brand-500 rounded-full ring-4 ring-white dark:ring-dark-bg"></div>
-                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline mb-2">
-                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">${job.role}</h3>
-                    <span class="text-sm font-mono text-brand-600 dark:text-brand-500 bg-brand-50 dark:bg-brand-900/10 px-2 py-1 rounded mt-1 sm:mt-0">
-                        ${job.period}
-                    </span>
-                </div>
-                <div class="text-lg text-slate-700 dark:text-slate-300 font-medium mb-3 flex items-center gap-3">
-                    ${job.company}
-                    ${job.relatedPostId ? `
-                        <button onclick="renderSection('blog', ${job.relatedPostId})" class="text-sm text-brand-600 dark:text-brand-500 hover:underline ml-2" title="Read Related Post">
-                            <i class="fas fa-book mr-1"></i> Read More
-                        </button>
-                    ` : ''}
-                </div>
-                <p class="text-gray-600 dark:text-slate-400 leading-relaxed">
-                    ${job.details}
-                </p>
+function renderResume() {
+    const jobs = experience.map(job => `
+        <li class="relative pl-6 pb-8 last:pb-0 border-l border-stone-200 dark:border-stone-800">
+            <span class="absolute -left-[5px] top-2 w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-white dark:ring-dark-bg" aria-hidden="true"></span>
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1">
+                <h3 class="text-lg font-semibold text-stone-900 dark:text-white">${job.role}</h3>
+                <span class="font-mono text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${job.period}</span>
             </div>
-        `;
-    });
+            <p class="text-stone-700 dark:text-stone-300 mb-2">${job.company}</p>
+            <p class="rich text-sm leading-relaxed text-stone-600 dark:text-stone-400">${job.details}</p>
+            ${job.relatedPostId ? `<a href="${postHref(job.relatedPostId)}" class="link inline-flex items-center gap-1.5 mt-2 py-2 text-sm">${icon('book')} Read the log</a>` : ''}
+        </li>
+    `).join('');
 
-    app.innerHTML = sectionHeader('Experience Log', '~/experience');
-    app.appendChild(container);
+    const skillRows = (typeof skills !== 'undefined' ? skills : []).map(s => `
+        <dt class="label py-3 border-b border-stone-200 dark:border-stone-800">${s.group}</dt>
+        <dd class="py-3 border-b border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300">${s.items.join(' · ')}</dd>
+    `).join('');
+
+    app.innerHTML = pageHeader('Resume', 'cat ~/resume') + `
+        <section class="mb-12">
+            <h2 class="label mb-4">About</h2>
+            <p class="max-w-2xl leading-relaxed text-stone-700 dark:text-stone-300">${profile.bio}</p>
+            ${profile.quote ? `<p class="mt-4 text-sm text-stone-500 dark:text-stone-400">“${profile.quote}” — ${profile.quoteAuthor}</p>` : ''}
+        </section>
+
+        <section class="mb-12">
+            <h2 class="label mb-6">Experience</h2>
+            <ol class="max-w-2xl">${jobs}</ol>
+        </section>
+
+        ${skillRows ? `
+        <section class="mb-12">
+            <h2 class="label mb-4">Skills &amp; tools</h2>
+            <dl class="max-w-2xl grid grid-cols-[8rem_1fr] sm:grid-cols-[10rem_1fr] text-sm border-t border-stone-200 dark:border-stone-800">${skillRows}</dl>
+        </section>` : ''}
+
+        <section>
+            <h2 class="label mb-2">Contact</h2>
+            <div class="flex -ml-3 text-lg">${profileLinks('w-11 h-11 inline-flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500 transition')}</div>
+        </section>
+    `;
+    return 'Resume';
 }
 
 function renderBlog(postId = null) {
-    if (postId) {
-        const post = blogPosts.find(p => p.id === Number(postId));
-        if (!post) return renderBlog();
+    const post = postId && findPost(postId);
+    if (post) return renderPost(post);
 
-        app.innerHTML = `
-            <button onclick="renderSection('blog')" class="mb-8 text-sm font-medium text-brand-600 dark:text-brand-500 hover:underline flex items-center gap-2">
-                <i class="fas fa-arrow-left"></i> Return to Index
-            </button>
-            <article class="bg-white/90 dark:bg-dark-surface/90 p-6 sm:p-8 rounded-lg border border-gray-200 dark:border-slate-800 max-w-3xl mx-auto shadow-sm">
-                <header class="mb-8 border-b border-gray-100 dark:border-slate-700 pb-8">
-                    <p class="prompt font-mono text-sm text-gray-500 dark:text-slate-500 mb-3">cat ~/blog/${post.id}.md</p>
-                    <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-4">${post.title}</h1>
-                    <div class="flex gap-6 text-sm text-gray-500 dark:text-slate-500 font-mono">
-                        <span>${post.date}</span>
-                    </div>
-                </header>
-                <div class="prose prose-slate dark:prose-invert max-w-none">
-                    ${post.content}
-                </div>
-            </article>
-        `;
-    } else {
-        const list = document.createElement('div');
-        list.className = "max-w-3xl mx-auto space-y-6";
+    const cards = sortedPosts().map(p => `
+        <a href="${postHref(p.id)}" class="card group block p-6">
+            <div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1 mb-2">
+                <h2 class="text-lg font-semibold text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${p.title}</h2>
+                <span class="font-mono text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${postDate(p)}</span>
+            </div>
+            <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-3">${p.excerpt}</p>
+            <p class="font-mono text-xs text-stone-500 dark:text-stone-400">${p.entries.length} ${p.entries.length === 1 ? 'entry' : 'entries'}</p>
+        </a>
+    `).join('');
 
-        blogPosts.forEach((post, i) => {
-            list.innerHTML += `
-                <div onclick="renderSection('blog', ${post.id})" style="animation-delay: ${i * 0.08}s" class="card-glow reveal cursor-pointer bg-white/80 dark:bg-dark-surface/80 p-6 rounded-lg border border-gray-200 dark:border-slate-800 hover:border-brand-500 dark:hover:border-brand-500 group shadow-sm">
-                    <div class="flex flex-col sm:flex-row justify-between items-start mb-2 gap-2">
-                        <h3 class="text-xl font-bold text-slate-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition">
-                            ${post.title}
-                        </h3>
-                        <span class="text-xs font-mono text-gray-500 dark:text-slate-500 whitespace-nowrap bg-gray-100 dark:bg-slate-900 px-2 py-1 rounded">
-                            ${post.date}
-                        </span>
-                    </div>
-                    <p class="text-gray-600 dark:text-slate-400 mb-4 text-sm">
-                        ${post.excerpt}
-                    </p>
-                    <span class="text-brand-600 dark:text-brand-500 text-sm font-bold flex items-center gap-1 group-hover:gap-2 transition-all">
-                        Read Entry <i class="fas fa-arrow-right text-xs"></i>
-                    </span>
-                </div>
-            `;
-        });
-
-        app.innerHTML = sectionHeader('Technical Notes', '~/blog');
-        app.appendChild(list);
-    }
+    app.innerHTML = pageHeader('Logs & Notes', 'ls ~/blog', 'Running logs of what I build and learn, newest first.')
+        + `<div class="space-y-4">${cards}</div>`;
+    return 'Blog';
 }
 
-// Handle Back/Forward Buttons
-window.onpopstate = function (event) {
-    if (event.state) {
-        renderSection(event.state.section, event.state.dataId, false);
-    } else {
-        // Fallback if no state (e.g. initial load or external link)
-        const urlParams = new URLSearchParams(window.location.search);
-        const section = urlParams.get('section') || 'home';
-        const id = urlParams.get('id');
-        renderSection(section, id, false);
-    }
-};
+// Network map for a post's `topology` (see the HomeLab post in data.js)
+function renderTopology(t) {
+    const chips = items => `<ul class="nm-chips">${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 
-// Initialize based on URL
-const urlParams = new URLSearchParams(window.location.search);
-const section = urlParams.get('section') || 'home';
-const id = urlParams.get('id');
-renderSection(section, id, false); // Don't push state on initial load
+    const pool = p => {
+        const parity = Number((p.layout.match(/Z(\d)/) || [0, 1])[1]); // RAID-Z1 → 1 disk's worth of parity
+        const disks = Array.from({ length: p.disks }, (_, i) =>
+            `<span class="nm-disk ${i >= p.disks - parity ? 'is-parity' : ''}"></span>`).join('');
+        return `
+            <div>
+                <p class="nm-label">Pool “${p.name}” · ${p.layout}</p>
+                <div class="nm-disks" aria-hidden="true">${disks}</div>
+                <p class="nm-small">${p.disks} × ${p.diskSize}, ${p.usable} usable, ${parity === 1 ? 'one disk' : `${parity} disks`} of parity · ${p.snapshots} snapshots</p>
+            </div>`;
+    };
+
+    const node = n => `
+        <div class="nm-node">
+            <div>
+                <p class="nm-role">${n.role}</p>
+                <h3 class="nm-name">${n.name}</h3>
+                <p class="nm-small">${n.hw}</p>
+                <p class="nm-os">${n.os}</p>
+            </div>
+            ${n.gpu ? `<p class="nm-gpu">${n.gpu}</p>` : ''}
+            ${n.pool ? pool(n.pool) : ''}
+            ${(n.groups || []).map(g => `<div><p class="nm-label">${g.label}</p>${chips(g.items)}</div>`).join('')}
+            ${n.attached ? `
+            <div class="nm-attached">
+                <span class="nm-link">${n.attached.link}</span>
+                <p class="nm-name text-sm">${n.attached.name}</p>
+                <ul class="nm-list">${n.attached.items.map(i => `<li>${i}</li>`).join('')}</ul>
+            </div>` : ''}
+        </div>`;
+
+    return `
+        <figure class="netmap" aria-label="Network map">
+            <ol class="nm-uplink">${t.uplink.map(u => `<li>${u}</li>`).join('')}</ol>
+            <div class="nm-nodes">${t.nodes.map(node).join('')}</div>
+            ${t.note ? `<p class="nm-note"><span class="nm-label inline">Power</span> ${t.note}</p>` : ''}
+        </figure>`;
+}
+
+function renderPost(post) {
+    const slug = postSlug(post);
+    const project = projects.find(p => p.relatedPostId === post.id);
+    const n = post.entries.length;
+
+    const toc = n > 2 ? `
+        <nav aria-label="Entries" class="mb-10 p-4 rounded-lg border border-stone-200 dark:border-stone-800">
+            <p class="label mb-2">Entries</p>
+            <ol class="text-sm">
+                ${post.entries.map(e => `
+                <li><a href="#${entryId(e)}" class="group grid grid-cols-[6.5rem_1fr] gap-3 py-1.5">
+                    <span class="font-mono text-xs text-stone-500 dark:text-stone-400 pt-0.5">${e.date}</span>
+                    <span class="text-stone-700 dark:text-stone-300 group-hover:text-brand-600 dark:group-hover:text-brand-500">${e.title}</span>
+                </a></li>`).join('')}
+            </ol>
+        </nav>` : '';
+
+    const entries = post.entries.map(e => `
+        <section id="${entryId(e)}" class="scroll-mt-24 py-10 border-t border-stone-200 dark:border-stone-800">
+            <p class="font-mono text-xs text-stone-500 dark:text-stone-400 mb-1">${e.date}</p>
+            <h2 class="group text-xl font-semibold text-stone-900 dark:text-white mb-4">
+                ${e.title}
+                <a href="#${entryId(e)}" aria-label="Link to this entry" class="ml-1 inline-flex align-middle text-base text-stone-400 dark:text-stone-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-brand-600 dark:hover:text-brand-500">${icon('hash')}</a>
+            </h2>
+            <div class="post-body">${e.body}</div>
+        </section>
+    `).join('');
+
+    app.innerHTML = `
+        <a href="?section=blog" class="link inline-flex items-center gap-2 mb-6 py-2 font-mono text-sm">${icon('arrow-left')} cd ~/blog</a>
+        <article>
+            <header class="mb-8 max-w-2xl">
+                <p class="prompt mb-2 break-all">cat ~/blog/${slug}.md</p>
+                <h1 tabindex="-1" class="text-3xl font-semibold tracking-tight text-stone-900 dark:text-white mb-3 focus:outline-none">${post.title}</h1>
+                <p class="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-stone-500 dark:text-stone-400">
+                    <span>updated ${postDate(post)}</span>
+                    <span>${n} ${n === 1 ? 'entry' : 'entries'}</span>
+                    ${project ? `<a href="${projectHref(project)}" class="link">~/projects/${slugify(project.title)}</a>` : ''}
+                </p>
+            </header>
+            ${post.intro ? `<p class="max-w-2xl text-lg leading-relaxed text-stone-700 dark:text-stone-300 mb-8">${post.intro}</p>` : ''}
+            ${post.topology ? `<section class="mb-12" aria-labelledby="overview-title"><h2 id="overview-title" class="label mb-3">System overview</h2>${renderTopology(post.topology)}</section>` : ''}
+            <div class="max-w-2xl">
+                ${toc}
+                ${entries}
+            </div>
+        </article>
+    `;
+    return post.title;
+}
+
+route();

@@ -1,39 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-    --font-sans: "Fira Code", monospace;
+    --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-    --color-dark-bg: #09090b;
-    --color-dark-surface: #18181b;
-    --color-dark-text: #e4e4e7;
-    --color-dark-muted: #a1a1aa;
+    --color-dark-bg: #0c0a09;
+    --color-dark-surface: #1c1917;
+    --color-dark-text: #e7e5e4;
+    --color-dark-muted: #a8a29e;
 
     --color-light-bg: #ffffff;
-    --color-light-surface: #f8fafc;
-    --color-light-text: #334155;
-    --color-light-muted: #94a3b8;
+    --color-light-surface: #fafaf9;
+    --color-light-text: #44403c;
+    --color-light-muted: #78716c;
 
-    --color-brand-500: #f43f5e;
-    --color-brand-600: #e11d48;
-    --color-brand-900: rgba(225, 29, 72, 0.1);
+    --color-brand-500: #fb923c; /* orange-400: accent on dark */
+    --color-brand-600: #c2410c; /* orange-700: accent on light, 5.2:1 on white */
+    --color-brand-700: #9a3412; /* orange-800: text on the tinted pill */
+    --color-brand-900: rgba(234, 88, 12, 0.12);
 }
 
-/* Custom variant for class-based dark mode */
+/* Class-based dark mode */
 @variant dark (&:where(.dark, .dark *));
-
-/* Custom styles */
-.link {
-    color: var(--color-brand-600);
-    text-decoration: none;
-}
-
-.dark .link {
-    color: var(--color-brand-500);
-}
-
-.link:hover {
-    text-decoration: underline;
-}
 
 body,
 div,
@@ -56,123 +44,135 @@ input {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #94a3b8;
+    background: #a8a29e;
     border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #64748b;
+    background: #78716c;
 }
+
 /* ==========================================
- *           TERMINAL THEME EFFECTS
+ *           LAB-NOTEBOOK THEME
  * ========================================== */
 
 :root {
-    --grid-line: rgba(15, 23, 42, 0.05);
-    --glow: rgba(225, 29, 72, 0.10);
+    --grid-line: rgba(28, 25, 23, 0.06);
 }
 
 .dark {
     --grid-line: rgba(255, 255, 255, 0.035);
-    --glow: rgba(244, 63, 94, 0.13);
 }
 
-/* Grid background with a soft rose glow at the top */
+/* Faint graph-paper background */
 .bg-grid {
     background-image:
-        radial-gradient(ellipse 80% 50% at 50% -10%, var(--glow), transparent 70%),
         linear-gradient(var(--grid-line) 1px, transparent 1px),
         linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 100% 100%, 32px 32px, 32px 32px;
+    background-size: 32px 32px;
     background-attachment: fixed;
 }
 
-/* Terminal window frame */
-.terminal {
-    border-radius: 0.75rem;
-    overflow: hidden;
-    border: 1px solid var(--color-gray-200);
-    background: color-mix(in srgb, var(--color-light-surface) 85%, transparent);
-    backdrop-filter: blur(6px);
-    box-shadow: 0 20px 50px -20px rgba(15, 23, 42, 0.25);
+/* Inline SVG icons from the sprite in index.html */
+.icon {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
 }
 
-.dark .terminal {
-    border-color: var(--color-slate-800);
-    background: color-mix(in srgb, var(--color-dark-surface) 85%, transparent);
-    box-shadow: 0 20px 60px -20px rgba(244, 63, 94, 0.18);
+.link {
+    @apply text-brand-600 dark:text-brand-500 hover:underline underline-offset-2;
 }
 
-.terminal-bar {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.6rem 1rem;
-    border-bottom: 1px solid var(--color-gray-200);
-    background: color-mix(in srgb, var(--color-gray-100) 70%, transparent);
+/* Component classes live in the components layer so utility classes on the element can override them */
+@layer components {
+
+/* Section prompt: "$ ls ~/projects" */
+.prompt {
+    @apply font-mono text-sm text-stone-500 dark:text-stone-400;
 }
 
-.dark .terminal-bar {
-    border-color: var(--color-slate-800);
-    background: rgba(255, 255, 255, 0.02);
-}
-
-.terminal-dot {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: 9999px;
-}
-
-/* Prompt prefix */
 .prompt::before {
     content: "$ ";
-    color: var(--color-brand-600);
+    @apply text-brand-600 dark:text-brand-500;
 }
 
-.dark .prompt::before {
-    color: var(--color-brand-500);
+/* Small uppercase mono label, used for datasheet headings */
+.label {
+    @apply font-mono text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400;
 }
 
-/* Blinking block cursor */
-.cursor::after {
+/* Nav links; the current section gets aria-current="page" from app.js */
+.nav-link {
+    @apply font-mono px-3 py-2 rounded text-sm text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500 transition;
+}
+
+.nav-link[aria-current="page"] {
+    @apply text-brand-700 dark:text-brand-500 bg-brand-900;
+}
+
+/* Cards: flat, only the border reacts on hover */
+.card {
+    @apply bg-white/80 dark:bg-dark-surface/80 rounded-lg border border-stone-200 dark:border-stone-800 transition-colors;
+}
+
+a.card:hover,
+.card:has(a.stretched):hover {
+    @apply border-brand-500;
+}
+
+/* A link that makes its whole (position: relative) card clickable */
+.stretched::after {
     content: "";
-    display: inline-block;
-    width: 0.55em;
-    height: 1.1em;
-    margin-left: 0.15em;
-    vertical-align: text-bottom;
-    background: currentColor;
-    animation: blink 1s steps(1) infinite;
+    position: absolute;
+    inset: 0;
 }
 
-@keyframes blink {
-    50% {
-        opacity: 0;
-    }
 }
 
-/* Cards that lift and glow on hover */
-.card-glow {
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+/* Long-form post text. Entry bodies in data.js are plain HTML, styled here. */
+.post-body {
+    @apply text-stone-700 dark:text-stone-300 leading-relaxed;
 }
 
-.card-glow:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 12px 30px -12px rgba(225, 29, 72, 0.35);
+.post-body p,
+.post-body ul,
+.post-body ol {
+    @apply mb-4;
 }
 
-.dark .card-glow:hover {
-    box-shadow: 0 12px 34px -10px rgba(244, 63, 94, 0.30);
+.post-body :is(p, ul, ol):last-child {
+    @apply mb-0;
 }
 
-/* Section fade and staggered reveal */
+.post-body ul {
+    @apply list-disc pl-5 space-y-1;
+}
+
+.post-body ol {
+    @apply list-decimal pl-5 space-y-1;
+}
+
+.post-body strong {
+    @apply font-semibold text-stone-900 dark:text-white;
+}
+
+.post-body a {
+    @apply text-brand-600 dark:text-brand-500 underline underline-offset-2;
+}
+
+/* Inline code gets a chip */
+:where(.post-body, .rich) code {
+    @apply font-mono text-[0.875em] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-800 dark:text-stone-200;
+}
+
+.rich a {
+    @apply text-brand-600 dark:text-brand-500 underline underline-offset-2;
+}
+
+/* Section fade on navigation */
 .fade-in {
-    animation: fadeIn 0.35s ease-out;
-}
-
-.reveal {
-    opacity: 0;
-    animation: fadeUp 0.5s ease-out forwards;
+    animation: fadeIn 0.25s ease-out;
 }
 
 @keyframes fadeIn {
@@ -185,19 +185,7 @@ input {
     }
 }
 
-@keyframes fadeUp {
-    from {
-        opacity: 0;
-        transform: translateY(12px);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-/* Pulsing status dot */
+/* Pulsing status dot (only on the "Now" block) */
 .status-dot {
     position: relative;
 }
@@ -222,15 +210,204 @@ input {
 
 @media (prefers-reduced-motion: reduce) {
 
-    .cursor::after,
     .status-dot::after,
-    .fade-in,
-    .reveal {
+    .fade-in {
         animation: none;
-        opacity: 1;
+    }
+}
+
+/* Command palette */
+#palette::backdrop {
+    background: rgba(12, 10, 9, 0.6);
+    backdrop-filter: blur(2px);
+}
+
+/* Pictures inside posts */
+.post-body img {
+    @apply block my-6 w-full h-auto rounded-lg border border-stone-200 dark:border-stone-800;
+}
+
+.post-body .gallery {
+    @apply grid grid-cols-2 gap-3 my-6;
+}
+
+.post-body .gallery img {
+    @apply my-0;
+}
+
+/* ==========================================
+ *  Network map (renderTopology in app.js)
+ *  Phones: one column, bus line on the left.
+ *  md+: uplink in a row, bus across three node columns.
+ * ========================================== */
+@layer components {
+
+.netmap {
+    --nm-line: var(--color-stone-300);
+    @apply rounded-lg border border-stone-200 dark:border-stone-800 bg-white/70 dark:bg-dark-surface/60 p-4 sm:p-6;
+}
+
+.dark .netmap {
+    --nm-line: var(--color-stone-700);
+}
+
+.nm-uplink {
+    @apply flex flex-col items-start font-mono text-xs text-stone-600 dark:text-stone-300;
+}
+
+.nm-uplink li {
+    @apply relative px-2.5 py-1 rounded border border-stone-300 dark:border-stone-700 bg-stone-50 dark:bg-stone-900;
+}
+
+.nm-uplink li + li {
+    margin-top: 0.75rem;
+}
+
+.nm-uplink li + li::before {
+    content: "";
+    position: absolute;
+    left: 1rem;
+    bottom: 100%;
+    height: 0.75rem;
+    border-left: 1px solid var(--nm-line);
+}
+
+.nm-nodes {
+    @apply relative grid gap-4;
+    padding: 2rem 0 0 2rem;
+}
+
+/* Trunk down from the switch, then the bus */
+.nm-nodes::before {
+    content: "";
+    position: absolute;
+    left: 1rem;
+    top: 0;
+    bottom: 1.5rem;
+    border-left: 1px solid var(--nm-line);
+}
+
+.nm-node {
+    @apply relative flex flex-col gap-4 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 p-4;
+}
+
+/* Stub from the bus to each node */
+.nm-node::before {
+    content: "";
+    position: absolute;
+    right: 100%;
+    top: 1.5rem;
+    width: calc(1rem + 1px);
+    border-top: 1px solid var(--nm-line);
+}
+
+@media (min-width: 48rem) {
+    /* Uplink stacked in the centre so the switch sits right above the bus */
+    .nm-uplink {
+        @apply items-center;
     }
 
-    .card-glow:hover {
-        transform: none;
+    .nm-uplink li + li::before {
+        left: 50%;
     }
+
+    .nm-nodes {
+        @apply grid-cols-3;
+        padding: 2.5rem 0 0;
+    }
+
+    /* Vertical trunk from the uplink row down to the bus */
+    .nm-nodes::before {
+        left: 50%;
+        bottom: auto;
+        height: 1.25rem;
+    }
+
+    /* The bus across the three column centres */
+    .nm-nodes::after {
+        content: "";
+        position: absolute;
+        top: 1.25rem;
+        left: calc((100% - 2rem) / 6);
+        right: calc((100% - 2rem) / 6);
+        border-top: 1px solid var(--nm-line);
+    }
+
+    .nm-node::before {
+        right: auto;
+        left: 50%;
+        top: auto;
+        bottom: 100%;
+        width: 0;
+        height: 1.25rem;
+        border-top: 0;
+        border-left: 1px solid var(--nm-line);
+    }
+}
+
+.nm-role {
+    @apply font-mono text-[11px] uppercase tracking-wider text-brand-700 dark:text-brand-500;
+}
+
+.nm-name {
+    @apply font-semibold text-lg text-stone-900 dark:text-white;
+}
+
+.nm-small {
+    @apply text-xs leading-relaxed text-stone-600 dark:text-stone-400;
+}
+
+.nm-os {
+    @apply mt-1 font-mono text-[11px] text-stone-500 dark:text-stone-400;
+}
+
+.nm-label {
+    @apply font-mono text-[11px] uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5;
+}
+
+.nm-label.inline {
+    @apply inline mb-0 mr-1;
+}
+
+.nm-chips {
+    @apply flex flex-wrap gap-1;
+}
+
+.nm-chips li {
+    @apply text-xs px-1.5 py-0.5 rounded bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300;
+}
+
+.nm-gpu {
+    @apply text-xs text-stone-700 dark:text-stone-300 border-l-2 border-brand-500 pl-2;
+}
+
+.nm-disks {
+    @apply flex gap-1 mb-1.5;
+}
+
+.nm-disk {
+    @apply h-5 flex-1 rounded-sm bg-stone-400 dark:bg-stone-500;
+}
+
+/* Parity share, hatched */
+.nm-disk.is-parity {
+    background: repeating-linear-gradient(135deg, var(--color-stone-400) 0 3px, transparent 3px 6px);
+    @apply border border-stone-400 dark:border-stone-500;
+}
+
+.nm-attached {
+    @apply relative mt-auto rounded-md border border-dashed border-stone-300 dark:border-stone-600 p-3 pt-4;
+}
+
+.nm-link {
+    @apply absolute -top-2 left-3 px-1.5 font-mono text-[10px] uppercase tracking-wider bg-white dark:bg-stone-900 text-stone-500 dark:text-stone-400;
+}
+
+.nm-list {
+    @apply mt-1 text-xs text-stone-600 dark:text-stone-400 space-y-0.5;
+}
+
+.nm-note {
+    @apply mt-5 text-xs text-stone-600 dark:text-stone-400;
+}
 }
