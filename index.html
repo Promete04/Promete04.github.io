@@ -49,6 +49,9 @@
         <symbol id="i-linkedin" viewBox="0 0 448 512" fill="currentColor"><path d="M416 32L31.9 32C14.3 32 0 46.5 0 64.3L0 447.7C0 465.5 14.3 480 31.9 480L416 480c17.6 0 32-14.5 32-32.3l0-383.4C448 46.5 433.6 32 416 32zM135.4 416l-66.4 0 0-213.8 66.5 0 0 213.8-.1 0zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77zM384.3 416l-66.4 0 0-104c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9l0 105.8-66.4 0 0-213.8 63.7 0 0 29.2 .9 0c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9l0 117.2z"/></symbol>
     </svg>
 
+    <a href="#app"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded focus:bg-brand-600 focus:text-white focus:font-mono focus:text-sm">Skip to content</a>
+
     <!-- Navigation -->
     <nav class="bg-white/85 dark:bg-dark-bg/90 border-b border-stone-200 dark:border-stone-800 sticky top-0 z-50 backdrop-blur-sm"
         aria-label="Main">
@@ -60,7 +63,7 @@
                 </a>
 
                 <!-- Desktop nav -->
-                <div class="hidden md:flex items-center gap-1 ml-8">
+                <div class="hidden md:flex items-center gap-1 ml-4">
                     <a href="?section=home" data-section="home" class="nav-link">~/home</a>
                     <a href="?section=projects" data-section="projects" class="nav-link">~/projects</a>
                     <a href="?section=resume" data-section="resume" class="nav-link">~/resume</a>
@@ -69,7 +72,7 @@
                     <button type="button" data-open-palette
                         class="ml-3 flex items-center gap-2 font-mono text-xs px-2.5 py-1.5 rounded border border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:border-brand-500 dark:hover:border-brand-500 transition">
                         <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg> search
-                        <kbd class="px-1 rounded bg-stone-100 dark:bg-stone-800">/</kbd>
+                        <kbd class="px-1 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400">/</kbd>
                     </button>
                     <button type="button" data-theme-toggle aria-label="Toggle theme"
                         class="w-11 h-11 inline-flex items-center justify-center rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-600 dark:text-stone-400">
@@ -116,7 +119,8 @@
     <!-- Command palette -->
     <dialog id="palette" aria-label="Search"
         class="m-auto mt-[15vh] w-[calc(100%-2rem)] max-w-xl p-0 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-dark-surface text-light-text dark:text-dark-text">
-        <div class="flex items-center gap-2 px-4 border-b border-stone-200 dark:border-stone-700">
+        <!-- The input has no outline of its own; the row's bottom border marks focus instead -->
+        <div class="flex items-center gap-2 px-4 border-b-2 border-stone-200 dark:border-stone-700 focus-within:border-brand-600 dark:focus-within:border-brand-500">
             <span class="font-mono text-brand-600 dark:text-brand-500" aria-hidden="true">$</span>
             <input id="palette-input" type="text" autocomplete="off" spellcheck="false"
                 role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="palette-list"

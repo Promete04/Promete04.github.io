@@ -289,8 +289,8 @@ function renderHome() {
                 </p>
                 <h2 id="now-title" class="text-xl font-semibold text-stone-900 dark:text-white mb-2">${focus.title}</h2>
                 <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-4 max-w-2xl">${focus.description}</p>
-                <span class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-500 group-hover:gap-2 transition-all">
-                    ${focus.linkText} ${icon('arrow-right')}
+                <span class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-500">
+                    ${focus.linkText} ${icon('arrow-right', 'transition-transform group-hover:translate-x-1 motion-reduce:transition-none')}
                 </span>
             </a>
         </section>` : ''}
@@ -369,10 +369,10 @@ function renderProjects() {
             </div>
         `;
 
-        // A project with a photo gets a full-width card, photo on top
+        // A project with a photo gets a full-width card, photo on top (width/height only reserve the 2:1 box the class crops to)
         return project.image ? `
             <article id="${slug}" class="card relative scroll-mt-24 overflow-hidden md:col-span-2 flex flex-col">
-                <img src="${project.image}" alt="${project.imageAlt || ''}" loading="lazy" class="w-full aspect-[2/1] object-cover border-b border-stone-200 dark:border-stone-800">
+                <img src="${project.image}" alt="${project.imageAlt || ''}" width="1600" height="800" loading="lazy" class="w-full aspect-[2/1] object-cover border-b border-stone-200 dark:border-stone-800">
                 ${body}
             </article>`
             : `<article id="${slug}" class="card relative scroll-mt-24 flex flex-col ${wide ? 'md:col-span-2' : ''}">${body}</article>`;
