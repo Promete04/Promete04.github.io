@@ -97,16 +97,31 @@ const projects = [
         code: "GR-04",
         title: "Ubiquitous Computing",
         description: `
-        University course project on ubiquitous computing. We have specified ForestGuard, an early-warning wildfire detection system: solar-powered ESP32 sensor nodes on the trees that watch fuel dryness and combustion gases, reporting over ESP-NOW Long Range to a base station that fuses the readings with wind data and raises local and central alarms.`,
+        University course project, built by a team of four. ForestGuard is an early-warning wildfire detection system: a solar-powered ESP32 sensor node watches fuel dryness and combustion gases and reports over ESP-NOW Long Range to a base station, which fuses the readings with wind data and raises local and central alarms, with no Internet needed for detection.`,
         specs: {
             Node: "ESP32, BME680, soil moisture probe",
             Link: "ESP-NOW Long Range",
-            Backend: "MQTT, Node-RED"
+            Backend: "MQTT, Node-RED, InfluxDB",
+            Host: "Fedora IoT, Podman Quadlets"
         },
-        status: "spec",
+        status: "shipped",
         image: "",
         github: "",
         relatedPostId: 4
+    },
+    {
+        code: "GR-05",
+        title: "Solder Fume Extractor",
+        description: `
+        An Arduino-controlled extraction system for soldering smoke: a 12 V brushless fan pulls it away from the work and carries it off through ducts.`,
+        specs: {
+            Controller: "Arduino",
+            Fan: "12 V brushless",
+            Airflow: "Ducted"
+        },
+        status: "in progress",
+        image: "",
+        github: ""
     }
 ];
 
@@ -411,6 +426,60 @@ const blogPosts = [
         intro: "This log follows my Ubiquitous Computing course project. The main deliverable is ForestGuard, an early-warning wildfire detection system for forests; the log also keeps the earlier notes on the Mobile Compute Node.",
         // Newest entry first. The post's date is its newest entry's date.
         entries: [
+            {
+                title: "ForestGuard: Prototype Built",
+                date: "2026-12-10",
+                body: `
+                    <p>
+                    <strong>ForestGuard</strong> is no longer a document. We have built one physical sensor node and the base station, and the whole chain works in both directions: a reading travels from the node to the map, and an order from the browser travels back to the siren.
+                    </p>
+                    <div class="gallery">
+                        <img src="assets/images/forestguard/sensor-node.webp" width="900" height="1600" loading="lazy"
+                            alt="The open sensor node: perfboard with the ESP32, buzzer and 18650 cell inside a white enclosure, solar panel on top and the soil moisture probe hanging from a cable">
+                        <img src="assets/images/forestguard/base-station.webp" width="900" height="1600" loading="lazy"
+                            alt="The base station: mini PC, relay board and ESP32 receiver in an open enclosure, next to the 24 V supply and the signal tower with its green light on">
+                    </div>
+                    <ul>
+                        <li><strong>Sensor node</strong>: hand-wired on perfboard. Each cycle it wakes from Deep Sleep, reads its sensors, sends an 18-byte frame and gets a 3-byte ACK back, which tells it how long to sleep and whether to sound the siren.</li>
+                        <li><strong>Base station</strong>: a mini PC with <strong>Fedora IoT</strong> running five Podman containers as systemd Quadlets (Mosquitto, the serial-to-MQTT bridge, the weather connector, Node-RED and InfluxDB), plus a Siemens 24 V signal tower driven through relays.</li>
+                        <li><strong>Web panel</strong>: live map, history charts, manual control of the tower, and a simulator with virtual nodes, which is how we test scenarios that need more than one.</li>
+                    </ul>
+                    <p>
+                    Several things changed on the way from paper to hardware:
+                    </p>
+                    <ul>
+                        <li><strong>Wind</strong> comes from Open-Meteo instead of AEMET: no API key, and one request covers the coordinates of every node.</li>
+                        <li><strong>Risk index</strong>: our original weights added up to 0.90. They now add up to 1, and leaving high risk takes three calm readings in a row, so the red light does not flicker.</li>
+                        <li><strong>Fallen or just shaken?</strong> The BME680 also measures pressure, so a vibration with no change in height counts as tampering, while a sudden drop of a few metres latches a "fallen" state until someone checks the node.</li>
+                        <li><strong>Spread cone</strong>: once a fire is confirmed, the map draws a cone following the local wind, and any node it reaches starts reporting every 30 seconds.</li>
+                    </ul>
+                    <p>
+                    All seven of our end-to-end tests pass, from normal flow to a confirmed fire and a lost USB link. One caveat: per-node encryption of the radio link is implemented, but was switched off for the demo.
+                    </p>
+                `
+            },
+            {
+                title: "ForestGuard: The Access Point That Crashed When Asked",
+                date: "2026-12-09",
+                body: `
+                    <p>
+                    The base station was meant to serve its panel over its own Wi-Fi network. Instead, the mini PC's Intel card (Wireless-AC 3165) crashed its firmware and restarted about every 15 seconds, kicking everyone off. At the university we logged 50 crashes in 24 minutes.
+                    </p>
+                    <p>
+                    It was not load: it happened with no clients connected. Changing channel, hiding the SSID, and disabling IPv6, power saving and Bluetooth coexistence made no difference. What did was which devices were nearby:
+                    </p>
+                    <ul>
+                        <li>With a phone, a tablet and a laptop that knew the network nearby: <strong>38 crashes in 11 minutes</strong>.</li>
+                        <li>With Wi-Fi off on the phone and tablet, and the network forgotten on the laptop: <strong>none in almost 8 minutes</strong>.</li>
+                    </ul>
+                    <p>
+                    Devices that remember a hidden network ask for it by name every time they scan, and a single reply to one of those probes was enough to bring the firmware down. Joining failed for the same reason.
+                    </p>
+                    <p>
+                    So the access point is off, and you reach the panel with an Ethernet cable: the base station hands out an address over DHCP and that is it. If we want Wi-Fi back, the plan is a USB adapter with proper access point support.
+                    </p>
+                `
+            },
             {
                 title: "ForestGuard: System Specified",
                 date: "2026-10-23",
