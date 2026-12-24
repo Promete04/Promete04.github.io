@@ -140,7 +140,7 @@ const experience = [
         company: "Universidad de Alcalá (UAH)",
         period: "2023 – 2027 (expected)",
         details: `
-            Final year of a Bachelor's degree in Computer Science and Engineering, currently working on my thesis on hardware acceleration of FrodoKEM, a post-quantum key encapsulation mechanism, on AMD Versal AI Edge. <a href="https://www.uah.es/es/estudios/Grado-en-Ingenieria-Informatica/" target="_blank" rel="noopener">Program details</a>.
+            Final year of a Bachelor's degree in Computer Science and Engineering, currently working on my thesis on hardware acceleration of FrodoKEM, a post-quantum key encapsulation mechanism, on AMD Versal AI Edge. <a href="https://www.uah.es/es/estudios/estudios-oficiales/grados/Grado-en-Ingenieria-Informatica/" target="_blank" rel="noopener">Program details</a>.
         `
     }
 ];

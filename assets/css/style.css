@@ -926,6 +926,12 @@
       transition-property: none;
     }
   }
+  .max-\[359px\]\:text-sm {
+    @media (width < 359px) {
+      font-size: var(--text-sm);
+      line-height: var(--tw-leading, var(--text-sm--line-height));
+    }
+  }
   .sm\:ml-2 {
     @media (width >= 40rem) {
       margin-left: calc(var(--spacing) * 2);
