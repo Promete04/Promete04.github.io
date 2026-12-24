@@ -117,10 +117,12 @@ const projects = [
         specs: {
             Controller: "Arduino",
             Fan: "12 V brushless",
+            Display: "4-digit, fan speed in %",
             Airflow: "Ducted"
         },
         status: "in progress",
-        image: "",
+        image: "assets/images/fume-extractor/prototype.webp",
+        imageAlt: "The fume extractor prototype on a cork mat: a black fan spinning, wired to an Arduino with a shield whose four-digit display shows the fan speed, 100%",
         github: ""
     }
 ];
