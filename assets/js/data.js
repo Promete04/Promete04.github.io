@@ -507,6 +507,21 @@ const blogPosts = [
                         <li><strong>Web panel</strong>: live map, history charts, manual control of the tower, and a simulator with virtual nodes, which is how we test scenarios that need more than one.</li>
                     </ul>
                     <p>
+                    This is the panel (in Spanish) during a simulated fire. Node 1 has confirmed it with two readings in a row, the cone follows the wind, and node 2, which is in its path, now reports every 30 seconds:
+                    </p>
+                    <a href="assets/images/forestguard/panel-fire.webp" target="_blank" rel="noopener"><img src="assets/images/forestguard/panel-fire.webp" width="1600" height="936" loading="lazy"
+                        alt="Map and status tab: a red banner reads fire at node 1, a table lists the readings of four nodes, and a satellite map shows a red cone spreading north-east from node 1"></a>
+                    <p>
+                    The history tab charts what each node has sent. The spikes are simulated fires:
+                    </p>
+                    <a href="assets/images/forestguard/panel-history.webp" target="_blank" rel="noopener"><img src="assets/images/forestguard/panel-history.webp" width="1600" height="922" loading="lazy"
+                        alt="History tab: line charts of temperature, air humidity, gas, soil moisture, battery, wind, local alarm and risk index for four nodes"></a>
+                    <p>
+                    From the control tab we can switch the signal tower by hand, change how often a node reports, and trigger each scenario:
+                    </p>
+                    <a href="assets/images/forestguard/panel-simulator.webp" target="_blank" rel="noopener"><img src="assets/images/forestguard/panel-simulator.webp" width="1600" height="903" loading="lazy"
+                        alt="Control and simulator tab: buttons for the signal tower relays, a reading interval slider, and a list of scenarios such as high risk, confirmed fire, tampering and fallen node"></a>
+                    <p>
                     Several things changed on the way from paper to hardware:
                     </p>
                     <ul>
