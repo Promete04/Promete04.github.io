@@ -466,7 +466,7 @@ function renderResume() {
 
         ${skillRows ? `
         <section class="break-inside-avoid">
-            <h2 class="label mb-4">Skills &amp; tools</h2>
+            <h2 class="label mb-4">Skills &amp; languages</h2>
             <dl class="max-w-2xl grid grid-cols-[8rem_1fr] sm:grid-cols-[10rem_1fr] text-sm border-t border-stone-200 dark:border-stone-800">${skillRows}</dl>
         </section>` : ''}
     `;

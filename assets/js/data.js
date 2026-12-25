@@ -160,9 +160,10 @@ const experience = [
 const skills = [
     { group: "Hardware", items: ["FPGA (Versal AI Edge, Artix-7)", "HLS", "VHDL (learning)", "ESP32"] },
     { group: "Toolchains", items: ["Vivado", "Vitis"] },
-    { group: "Languages", items: ["C++20", "Python", "Java", "Bash"] },
+    { group: "Programming", items: ["C++20", "Python", "Java", "Bash"] },
     { group: "Security", items: ["Post-quantum KEMs", "Threshold cryptography", "Crypto++"] },
-    { group: "Infrastructure", items: ["Proxmox", "TrueNAS", "Docker", "Tailscale", "Node-RED", "MQTT"] }
+    { group: "Infrastructure", items: ["Proxmox", "TrueNAS", "Docker", "Tailscale", "Node-RED", "MQTT"] },
+    { group: "Languages", items: ["Spanish (native)", "English (C2)", "German (B1, taking a C1 course)"] }
 ];
 
 const blogPosts = [
