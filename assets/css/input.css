@@ -216,6 +216,34 @@ a.card:hover,
     }
 }
 
+/* The resume is meant to be printed or saved as a PDF */
+@media print {
+    @page {
+        margin: 1.5cm;
+    }
+
+    /* Without this the theme switch would be caught halfway through its fade */
+    * {
+        transition: none !important;
+    }
+
+    .bg-grid {
+        background-image: none;
+    }
+
+    .prompt {
+        display: none;
+    }
+
+    main#app {
+        padding: 0;
+    }
+
+    #app section {
+        margin-bottom: 1.5rem;
+    }
+}
+
 /* Command palette */
 #palette::backdrop {
     background: rgba(12, 10, 9, 0.6);

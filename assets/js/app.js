@@ -71,6 +71,14 @@ function toggleTheme() {
 document.querySelectorAll('[data-theme-toggle]').forEach(b => b.addEventListener('click', toggleTheme));
 syncThemeUI();
 
+// Always print in the light theme
+let printedDark = false;
+addEventListener('beforeprint', () => {
+    printedDark = document.documentElement.classList.contains('dark');
+    document.documentElement.classList.remove('dark');
+});
+addEventListener('afterprint', () => document.documentElement.classList.toggle('dark', printedDark));
+
 // ==========================================
 //             ROUTING
 // ==========================================
@@ -295,8 +303,36 @@ function renderHome() {
             </a>
         </section>` : ''}
 
-        <!-- Latest log entries -->
+        <!-- Projects: the ones with a photo as cards, the rest as rows -->
         <section class="mb-14">
+            ${blockHeader('Projects', '?section=projects', 'all projects')}
+            <ul class="grid sm:grid-cols-3 gap-4 mb-4">
+                ${projects.filter(p => p.image).map(p => `
+                <li>
+                    <a href="${projectHref(p)}" class="card group flex flex-col h-full overflow-hidden">
+                        <img src="${p.image}" alt="" width="1600" height="800" loading="lazy" class="w-full aspect-[2/1] object-cover border-b border-stone-200 dark:border-stone-800">
+                        <span class="flex flex-col flex-1 gap-2 p-4">
+                            <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${p.title}</span>
+                            <span class="text-sm leading-relaxed text-stone-600 dark:text-stone-400">${p.summary}</span>
+                            <span class="mt-auto pt-1">${statusBadge(p.status)}</span>
+                        </span>
+                    </a>
+                </li>`).join('')}
+            </ul>
+            <ul class="border-t border-stone-200 dark:border-stone-800">
+                ${projects.filter(p => !p.image).map(p => `
+                <li class="border-b border-stone-200 dark:border-stone-800">
+                    <a href="${projectHref(p)}" class="group grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-3 items-baseline">
+                        <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${p.title}</span>
+                        ${statusBadge(p.status)}
+                        <span class="col-span-2 text-sm text-stone-600 dark:text-stone-400">${p.summary}</span>
+                    </a>
+                </li>`).join('')}
+            </ul>
+        </section>
+
+        <!-- Latest log entries -->
+        <section>
             ${blockHeader('Latest log entries', '?section=blog', 'all posts')}
             <ul class="border-t border-stone-200 dark:border-stone-800">
                 ${latestEntries(4).map(({ post, entry }) => `
@@ -307,21 +343,6 @@ function renderHome() {
                             <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${entry.title}</span>
                             <span class="block sm:inline sm:ml-2 text-sm text-stone-500 dark:text-stone-400">${post.title}</span>
                         </span>
-                    </a>
-                </li>`).join('')}
-            </ul>
-        </section>
-
-        <!-- Projects index -->
-        <section>
-            ${blockHeader('Projects', '?section=projects', 'all projects')}
-            <ul class="border-t border-stone-200 dark:border-stone-800">
-                ${projects.map(p => `
-                <li class="border-b border-stone-200 dark:border-stone-800">
-                    <a href="${projectHref(p)}" class="group grid grid-cols-[3.5rem_1fr_auto] sm:grid-cols-[6.5rem_1fr_auto] gap-4 py-3 items-baseline">
-                        <span class="font-mono text-xs text-stone-500 dark:text-stone-400">${p.code || ''}</span>
-                        <span class="font-medium text-stone-900 dark:text-white group-hover:text-brand-600 dark:group-hover:text-brand-500 transition-colors">${p.title}</span>
-                        ${statusBadge(p.status)}
                     </a>
                 </li>`).join('')}
             </ul>
@@ -385,7 +406,7 @@ function renderProjects() {
 
 function renderResume() {
     const jobs = experience.map(job => `
-        <li class="relative pl-6 pb-8 last:pb-0 border-l border-stone-200 dark:border-stone-800">
+        <li class="relative pl-6 pb-8 last:pb-0 break-inside-avoid border-l border-stone-200 dark:border-stone-800">
             <span class="absolute -left-[5px] top-2 w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-white dark:ring-dark-bg" aria-hidden="true"></span>
             <div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1">
                 <h3 class="text-lg font-semibold text-stone-900 dark:text-white">${job.role}</h3>
@@ -393,7 +414,7 @@ function renderResume() {
             </div>
             <p class="text-stone-700 dark:text-stone-300 mb-2">${job.company}</p>
             <p class="rich text-sm leading-relaxed text-stone-600 dark:text-stone-400">${job.details}</p>
-            ${job.relatedPostId ? `<a href="${postHref(job.relatedPostId)}" class="link inline-flex items-center gap-1.5 mt-2 py-2 text-sm">${icon('book')} Read the log</a>` : ''}
+            ${job.relatedPostId ? `<a href="${postHref(job.relatedPostId)}" class="link print:hidden inline-flex items-center gap-1.5 mt-2 py-2 text-sm">${icon('book')} Read the log</a>` : ''}
         </li>
     `).join('');
 
@@ -402,28 +423,51 @@ function renderResume() {
         <dd class="py-3 border-b border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300">${s.items.join(' · ')}</dd>
     `).join('');
 
-    app.innerHTML = pageHeader('Resume', 'cat ~/resume') + `
+    const contact = [
+        profile.email && [`mailto:${profile.email}`, profile.email],
+        profile.github && [profile.github, profile.github.replace(/^https?:\/\/(www\.)?/, '')],
+        profile.linkedin && [profile.linkedin, profile.linkedin.replace(/^https?:\/\/(www\.)?/, '')],
+    ].filter(Boolean).map(([href, text]) => `<li><a href="${href}" class="link inline-block py-1.5 print:py-0 break-all">${text}</a></li>`).join('');
+
+    const projectRows = projects.map(p => `
+        <li class="py-3 break-inside-avoid border-b border-stone-200 dark:border-stone-800">
+            <div class="flex justify-between items-baseline gap-4">
+                <h3 class="font-medium"><a href="${projectHref(p)}" class="text-stone-900 dark:text-white hover:text-brand-600 dark:hover:text-brand-500 transition-colors">${p.title}</a></h3>
+                ${statusBadge(p.status)}
+            </div>
+            <p class="mt-1 text-sm leading-relaxed text-stone-600 dark:text-stone-400">${p.summary}</p>
+        </li>
+    `).join('');
+
+    app.innerHTML = `<p class="hidden print:block mb-1 text-xl font-semibold">${profile.name} · ${profile.title}</p>`
+        + pageHeader('Resume', 'cat ~/resume') + `
+        <div class="mb-12 max-w-2xl flex flex-col sm:flex-row sm:justify-between items-start gap-4">
+            <ul class="font-mono text-xs" aria-label="Contact">${contact}</ul>
+            <button type="button" onclick="print()"
+                class="print:hidden shrink-0 min-h-11 px-4 rounded border border-stone-300 dark:border-stone-700 font-mono text-xs text-stone-700 dark:text-stone-300 hover:border-brand-500 dark:hover:border-brand-500 transition">Save as PDF</button>
+        </div>
+
         <section class="mb-12">
             <h2 class="label mb-4">About</h2>
             <p class="max-w-2xl leading-relaxed text-stone-700 dark:text-stone-300">${profile.bio}</p>
-            ${profile.quote ? `<p class="mt-4 text-sm text-stone-500 dark:text-stone-400">“${profile.quote}” — ${profile.quoteAuthor}</p>` : ''}
+            ${profile.quote ? `<p class="print:hidden mt-4 text-sm text-stone-500 dark:text-stone-400">“${profile.quote}” — ${profile.quoteAuthor}</p>` : ''}
         </section>
 
         <section class="mb-12">
-            <h2 class="label mb-6">Experience</h2>
+            <h2 class="label mb-6">Education</h2>
             <ol class="max-w-2xl">${jobs}</ol>
         </section>
 
-        ${skillRows ? `
         <section class="mb-12">
+            <h2 class="label mb-4">Projects</h2>
+            <ul class="max-w-2xl border-t border-stone-200 dark:border-stone-800">${projectRows}</ul>
+        </section>
+
+        ${skillRows ? `
+        <section class="break-inside-avoid">
             <h2 class="label mb-4">Skills &amp; tools</h2>
             <dl class="max-w-2xl grid grid-cols-[8rem_1fr] sm:grid-cols-[10rem_1fr] text-sm border-t border-stone-200 dark:border-stone-800">${skillRows}</dl>
         </section>` : ''}
-
-        <section>
-            <h2 class="label mb-2">Contact</h2>
-            <div class="flex -ml-3 text-lg">${profileLinks('w-11 h-11 inline-flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500 transition')}</div>
-        </section>
     `;
     return 'Resume';
 }

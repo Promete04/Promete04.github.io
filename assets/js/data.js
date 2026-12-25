@@ -43,6 +43,8 @@ const projects = [
     {
         code: "GR-01", // datasheet-style ID shown on the card; keep it stable once published
         title: "HomeLab",
+        // One line, shown on the home page and the resume
+        summary: "A two-node Proxmox cluster and a NAS, with remote FPGA access and clean shutdown on power cuts.",
         description: `
         Building and maintaining a comprehensive HomeLab for network segmentation, service deployment, and security configuration simulations.
         `,
@@ -63,6 +65,7 @@ const projects = [
     {
         code: "GR-02",
         title: "FrodoKEM on Versal AI Edge",
+        summary: "Bachelor's thesis: accelerating a post-quantum key encapsulation mechanism in FPGA fabric with HLS.",
         description: `
         Bachelor's thesis (in progress). Hardware acceleration of FrodoKEM, a lattice-based (LWE) post-quantum key encapsulation mechanism, on the Alinx VD100 (AMD Versal AI Edge) using HLS.
         `,
@@ -80,6 +83,7 @@ const projects = [
     {
         code: "GR-03",
         title: "Project Accountability",
+        summary: "End-to-end encrypted group chat where only a quorum of escrow authorities can recover a flagged group's key.",
         description: `
         End-to-end encrypted group messaging with accountable, threshold key escrow. Chats are private by default, but a quorum of t-of-n independent escrow authorities (never the server, never a single party) can jointly recover a flagged group's key. Built with Itamar Fink as the final project for the Cryptography practical course at LMU.
         `,
@@ -91,13 +95,15 @@ const projects = [
         },
         status: "shipped",
         image: "",
-        github: "https://github.com/Promete04/project-accountability"
+        github: "https://github.com/Promete04/project-accountability",
+        relatedPostId: 6
     },
     {
         code: "GR-04",
-        title: "Ubiquitous Computing",
+        title: "ForestGuard",
+        summary: "Early wildfire detection: a solar-powered ESP32 sensor node reporting to a base station that needs no Internet.",
         description: `
-        University course project, built by a team of four. ForestGuard is an early-warning wildfire detection system: a solar-powered ESP32 sensor node watches fuel dryness and combustion gases and reports over ESP-NOW Long Range to a base station, which fuses the readings with wind data and raises local and central alarms, with no Internet needed for detection.`,
+        Ubiquitous Computing course project, built by a team of four. ForestGuard is an early-warning wildfire detection system: a solar-powered ESP32 sensor node watches fuel dryness and combustion gases and reports over ESP-NOW Long Range to a base station, which fuses the readings with wind data and raises local and central alarms, with no Internet needed for detection.`,
         specs: {
             Node: "ESP32, BME680, soil moisture probe",
             Link: "ESP-NOW Long Range",
@@ -105,13 +111,15 @@ const projects = [
             Host: "Fedora IoT, Podman Quadlets"
         },
         status: "shipped",
-        image: "",
+        image: "assets/images/forestguard/card.webp",
+        imageAlt: "ForestGuard hardware, side by side: the open sensor node with its ESP32 and battery, and the base station with its mini PC, relays and 24 V supply",
         github: "",
         relatedPostId: 4
     },
     {
         code: "GR-05",
         title: "Solder Fume Extractor",
+        summary: "An Arduino-controlled fan that pulls soldering smoke away through ducts.",
         description: `
         An Arduino-controlled extraction system for soldering smoke: a 12 V brushless fan pulls it away from the work and carries it off through ducts.`,
         specs: {
@@ -127,6 +135,7 @@ const projects = [
     }
 ];
 
+// Shown under "Education" on the resume
 const experience = [
     {
         role: "Erasmus Student",
@@ -336,6 +345,56 @@ const blogPosts = [
                         <li>Made a script that simulates a UPS, so I am able to automatically turn off safely everything. It is located here: docs/Scripts/UPS</li>
                         <li>Turned on AC recovery on both of the servers BIOSes, so no manual interaction is needed.</li>
                     </ul>
+                `
+            }
+        ]
+    },
+
+    {
+        id: 6,
+        title: "Project Accountability",
+        excerpt: "How an end-to-end encrypted group chat can still be accountable: threshold key escrow, who has to be trusted with what, and the limits of the prototype.",
+        intro: "Project Accountability is an end-to-end encrypted group chat with threshold key escrow. I built it with Itamar Fink as the final project for the Cryptography practical course at LMU Munich.",
+        // Newest entry first. The post's date is its newest entry's date.
+        entries: [
+            {
+                title: "How It Works, and Where It Falls Short",
+                date: "2026-12-25",
+                body: `
+                    <p>
+                    End-to-end encryption and accountability are usually presented as opposites: either the operator can read everything, or nobody can. This project explores the middle ground. Chats are private by default, but if a group is flagged, a quorum of independent <strong>escrow authorities</strong> can recover its key together. In the current configuration that takes <strong>three out of five</strong>.
+                    </p>
+                    <p>
+                    Three programs take part, and each one is trusted with as little as possible:
+                    </p>
+                    <ul>
+                        <li><strong>Server</strong>: handles accounts and stores and relays messages. It never sees a message or a group key in the clear.</li>
+                        <li><strong>User</strong>: a terminal chat client built with FTXUI, which holds its own keys.</li>
+                        <li><strong>Escrow</strong>: holds one share of each group's threshold key, which is useless on its own.</li>
+                    </ul>
+                    <p>
+                    The life of a group goes like this:
+                    </p>
+                    <ol>
+                        <li>The escrows run a <strong>distributed key generation</strong> and publish one threshold public key. The matching private key is never assembled anywhere.</li>
+                        <li>The creator picks the group secret and encrypts one copy for each member with RSA, plus one copy for the escrows with ElGamal under the threshold key.</li>
+                        <li>Messages are encrypted with AES-CBC, authenticated with HMAC and signed by their sender with RSA-PSS before they reach the server.</li>
+                        <li>To recover a flagged group, one escrow opens a request and at least two others answer with a partial decryption and a <strong>Chaum–Pedersen proof</strong> that it is correct. The requester combines them and decrypts the messages locally.</li>
+                    </ol>
+                    <p>
+                    The partial decryptions also pass through the server, but encrypted for the escrow that asked, so the server learns neither the key nor the messages.
+                    </p>
+                    <p>
+                    It is an educational prototype, not something to protect real conversations with:
+                    </p>
+                    <ul>
+                        <li>The code has not been audited, and the source tree contains demo secrets.</li>
+                        <li>The RSA copies of the group secret use no OAEP padding.</li>
+                        <li>The whole group shares one secret, and message signatures do not stop the server from replaying, deleting or reordering messages.</li>
+                    </ul>
+                    <p>
+                    The code and the full protocol documentation are <a href="https://github.com/Promete04/project-accountability" target="_blank" rel="noopener">on GitHub</a>.
+                    </p>
                 `
             }
         ]
