@@ -424,10 +424,10 @@ function renderResume() {
     `).join('');
 
     const contact = [
-        profile.email && [`mailto:${profile.email}`, profile.email],
-        profile.github && [profile.github, profile.github.replace(/^https?:\/\/(www\.)?/, '')],
-        profile.linkedin && [profile.linkedin, profile.linkedin.replace(/^https?:\/\/(www\.)?/, '')],
-    ].filter(Boolean).map(([href, text]) => `<li><a href="${href}" class="link inline-block py-1.5 print:py-0 break-all">${text}</a></li>`).join('');
+        profile.email && ['mail', `mailto:${profile.email}`, profile.email],
+        profile.github && ['github', profile.github, profile.github.replace(/^https?:\/\/(www\.)?/, '')],
+        profile.linkedin && ['linkedin', profile.linkedin, profile.linkedin.replace(/^https?:\/\/(www\.)?/, '')],
+    ].filter(Boolean).map(([logo, href, text]) => `<li><a href="${href}" class="link inline-flex items-center gap-2 py-1.5 print:py-0.5 break-all">${icon(logo, 'text-base')} ${text}</a></li>`).join('');
 
     const projectRows = projects.map(p => `
         <li class="py-3 break-inside-avoid border-b border-stone-200 dark:border-stone-800">
@@ -443,7 +443,7 @@ function renderResume() {
         <div class="print:hidden">${pageHeader('Resume', 'cat ~/resume')}</div>`
         + `
         <div class="mb-12 max-w-2xl flex flex-col sm:flex-row sm:justify-between items-start gap-4">
-            <ul class="font-mono text-xs" aria-label="Contact">${contact}</ul>
+            <ul class="font-mono text-xs tracking-tight sm:tracking-normal" aria-label="Contact">${contact}</ul>
             <button type="button" onclick="print()"
                 class="print:hidden shrink-0 min-h-11 px-4 rounded border border-stone-300 dark:border-stone-700 font-mono text-xs text-stone-700 dark:text-stone-300 hover:border-brand-500 dark:hover:border-brand-500 transition">Save as PDF</button>
         </div>
