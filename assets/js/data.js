@@ -101,7 +101,7 @@ const projects = [
     {
         code: "GR-04",
         title: "ForestGuard",
-        summary: "Early wildfire detection: a solar-powered ESP32 sensor node reporting to a base station that needs no Internet.",
+        summary: "Early wildfire detection: a solar-powered ESP32 sensor node and a base station that detects fires without Internet.",
         description: `
         Ubiquitous Computing course project, built by a team of four. ForestGuard is an early-warning wildfire detection system: a solar-powered ESP32 sensor node watches fuel dryness and combustion gases and reports over ESP-NOW Long Range to a base station, which fuses the readings with wind data and raises local and central alarms, with no Internet needed for detection.`,
         specs: {

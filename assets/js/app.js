@@ -306,7 +306,7 @@ function renderHome() {
         <!-- Projects: the ones with a photo as cards, the rest as rows -->
         <section class="mb-14">
             ${blockHeader('Projects', '?section=projects', 'all projects')}
-            <ul class="grid sm:grid-cols-3 gap-4 mb-4">
+            <ul class="grid md:grid-cols-3 gap-4 mb-4">
                 ${projects.filter(p => p.image).map(p => `
                 <li>
                     <a href="${projectHref(p)}" class="card group flex flex-col h-full overflow-hidden">
@@ -439,8 +439,9 @@ function renderResume() {
         </li>
     `).join('');
 
-    app.innerHTML = `<p class="hidden print:block mb-1 text-xl font-semibold">${profile.name} · ${profile.title}</p>`
-        + pageHeader('Resume', 'cat ~/resume') + `
+    app.innerHTML = `<div class="hidden print:block mb-4"><p class="text-3xl font-semibold">${profile.name}</p><p class="text-lg">${profile.title}</p></div>
+        <div class="print:hidden">${pageHeader('Resume', 'cat ~/resume')}</div>`
+        + `
         <div class="mb-12 max-w-2xl flex flex-col sm:flex-row sm:justify-between items-start gap-4">
             <ul class="font-mono text-xs" aria-label="Contact">${contact}</ul>
             <button type="button" onclick="print()"
