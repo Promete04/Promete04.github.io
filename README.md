@@ -17,6 +17,7 @@ To view the site locally:
 2. Open `index.html` in a web browser, or serve the folder (`python3 -m http.server`).
 
 All content (profile, projects, resume, blog posts) lives in `assets/js/data.js`.
+Browsers set to Spanish get the text in `assets/js/data.es.js`; anything missing there is shown in English.
 
 ## Editing styles
 

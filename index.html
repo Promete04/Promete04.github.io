@@ -141,6 +141,10 @@
 
     <!-- App Scripts -->
     <script src="assets/js/data.js"></script>
+    <script>
+        // Spanish browsers get the Spanish text; everyone else gets English
+        if (/^es\b/i.test(navigator.language)) document.write('<script src="assets/js/data.es.js"><\/script>');
+    </script>
     <script src="assets/js/app.js"></script>
     <script data-goatcounter="https://fatamorgana.goatcounter.com/count"
             async src="//gc.zgo.at/count.js"></script>

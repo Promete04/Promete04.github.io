@@ -7,6 +7,7 @@
  *    and paste it inside the square brackets [].
  * 2. Be careful with commas! Each item in a list must be separated by a comma.
  * 3. Text strings must be inside quotes "" or backticks ``.
+ * 4. The Spanish version goes in data.es.js; without one, the English text is shown.
  */
 
 const profile = {

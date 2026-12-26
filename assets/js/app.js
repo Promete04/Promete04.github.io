@@ -10,7 +10,7 @@
  * - Mobile menu
  *
  * You generally do not need to edit this file unless you want to change HOW the site works.
- * All content lives in data.js.
+ * All content lives in data.js, with its Spanish version in data.es.js.
  */
 
 const app = document.getElementById('app');
@@ -22,14 +22,50 @@ const app = document.getElementById('app');
 const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const stripTags = html => html.replace(/<[^>]+>/g, ' ');
+const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // "criptografia" finds "criptografía"
 
-const postSlug = post => slugify(post.title);
+// ==========================================
+//             LANGUAGE
+// ==========================================
+// index.html loads data.es.js only for Spanish browsers. Whatever has no Spanish text stays in English.
+
+// Links are built from the English titles, so they are the same in both languages
+[...projects, ...blogPosts, ...blogPosts.flatMap(post => post.entries)].forEach(x => { x.slug = slugify(x.title); });
+
+const spanish = typeof es !== 'undefined' ? es : null;
+const t = s => spanish?.text[s] ?? s;
+const translateAll = v => typeof v === 'string' ? t(v)
+    : Array.isArray(v) ? v.map(translateAll)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, translateAll(x)]))
+    : v;
+
+if (spanish) {
+    document.documentElement.lang = 'es';
+    Object.assign(profile, spanish.profile);
+    if (profile.currentFocus) Object.assign(profile.currentFocus, spanish.currentFocus);
+    projects.forEach(p => Object.assign(p, spanish.projects[p.code]));
+    experience.forEach(job => Object.assign(job, spanish.education[job.company]));
+    skills.forEach(s => Object.assign(s, translateAll(s)));
+    blogPosts.forEach(post => {
+        post.entries.forEach(e => Object.assign(e, spanish.entries[e.title]));
+        if (post.topology) post.topology = translateAll(post.topology);
+        Object.assign(post, spanish.posts[post.id]);
+    });
+
+    // Text already in index.html: navigation, search box and their labels
+    document.querySelectorAll('body *').forEach(el => {
+        ['aria-label', 'placeholder'].forEach(a => { if (el.hasAttribute(a)) el.setAttribute(a, t(el.getAttribute(a))); });
+        el.childNodes.forEach(n => { if (n.nodeType === Node.TEXT_NODE) n.data = n.data.replace(/\S.*\S/, t); });
+    });
+}
+
+const postSlug = post => post.slug;
 const postDate = post => post.entries.reduce((max, e) => e.date > max ? e.date : max, '');
-const entryId = entry => slugify(entry.title);
+const entryId = entry => entry.slug;
 const findPost = id => blogPosts.find(p => postSlug(p) === String(id) || p.id === Number(id));
 const postHref = id => { const p = findPost(id); return p ? `?section=blog&id=${postSlug(p)}` : '?section=blog'; };
 const entryHref = (post, entry) => `?section=blog&id=${postSlug(post)}#${entryId(entry)}`;
-const projectHref = project => `?section=projects#${slugify(project.title)}`;
+const projectHref = project => `?section=projects#${project.slug}`;
 const sortedPosts = () => [...blogPosts].sort((a, b) => postDate(b).localeCompare(postDate(a)));
 const latestEntries = n => blogPosts
     .flatMap(post => post.entries.map(entry => ({ post, entry })))
@@ -44,7 +80,7 @@ function profileLinks(cls) {
     return [
         profile.github && `<a href="${profile.github}" aria-label="GitHub" class="${cls}">${icon('github')}</a>`,
         profile.linkedin && `<a href="${profile.linkedin}" aria-label="LinkedIn" class="${cls}">${icon('linkedin')}</a>`,
-        profile.email && `<a href="mailto:${profile.email}" aria-label="Email" class="${cls}">${icon('mail')}</a>`,
+        profile.email && `<a href="mailto:${profile.email}" aria-label="${t('Email')}" class="${cls}">${icon('mail')}</a>`,
     ].filter(Boolean).join('');
 }
 
@@ -59,7 +95,7 @@ document.getElementById('footer-links').innerHTML = profileLinks(
 function syncThemeUI() {
     const isDark = document.documentElement.classList.contains('dark');
     document.querySelectorAll('.theme-icon').forEach(u => u.setAttribute('href', isDark ? '#i-sun' : '#i-moon'));
-    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} theme`));
+    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.setAttribute('aria-label', t(`Switch to ${isDark ? 'light' : 'dark'} theme`)));
 }
 
 function toggleTheme() {
@@ -135,7 +171,7 @@ function renderSection(section, id) {
     app.classList.add('fade-in');
 
     const title = { home: renderHome, projects: renderProjects, resume: renderResume, blog: renderBlog }[section](id);
-    document.title = title ? `${title} · ${profile.name}` : `${profile.name} · Embedded & Hardware Security`;
+    document.title = title ? `${title} · ${profile.name}` : `${profile.name} · ${t('Embedded & Hardware Security')}`;
 }
 
 // ==========================================
@@ -148,7 +184,7 @@ const mobileMenu = document.getElementById('mobile-menu');
 function setMenu(open) {
     mobileMenu.hidden = !open;
     menuBtn.setAttribute('aria-expanded', String(open));
-    menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    menuBtn.setAttribute('aria-label', t(open ? 'Close menu' : 'Open menu'));
     document.getElementById('menu-icon').setAttribute('href', open ? '#i-close' : '#i-menu');
 }
 const closeMenu = () => setMenu(false);
@@ -170,7 +206,7 @@ let activeIndex = 0;
 
 function allPaletteEntries() {
     return [
-        ...sections.map(s => ({ label: `~/${s}`, kind: 'section', href: `?section=${s}`, text: s })),
+        ...sections.map(s => ({ label: t(`~/${s}`), kind: 'section', href: `?section=${s}`, text: `${s} ${t(`~/${s}`)}` })),
         ...projects.map(p => ({ label: p.title, kind: 'project', href: projectHref(p), text: `${p.title} ${p.description} ${Object.values(p.specs || {}).join(' ')}` })),
         ...sortedPosts().map(p => ({ label: p.title, kind: 'post', href: postHref(p.id), text: `${p.title} ${p.excerpt}` })),
         ...latestEntries(Infinity).map(({ post, entry }) => ({ label: entry.title, kind: 'entry', href: entryHref(post, entry), text: `${entry.title} ${stripTags(entry.body)}` })),
@@ -178,12 +214,12 @@ function allPaletteEntries() {
 }
 
 function renderPalette() {
-    const terms = paletteInput.value.toLowerCase().split(/\s+/).filter(Boolean);
-    paletteItems = allPaletteEntries().filter(item => terms.every(t => item.text.toLowerCase().includes(t)));
+    const terms = fold(paletteInput.value).split(/\s+/).filter(Boolean);
+    paletteItems = allPaletteEntries().filter(item => terms.every(term => fold(item.text).includes(term)));
     activeIndex = Math.min(activeIndex, Math.max(paletteItems.length - 1, 0));
 
     if (paletteItems.length === 0) {
-        paletteList.innerHTML = `<li class="px-3 py-6 text-center text-sm text-stone-500 dark:text-stone-400">No matches</li>`;
+        paletteList.innerHTML = `<li class="px-3 py-6 text-center text-sm text-stone-500 dark:text-stone-400">${t('No matches')}</li>`;
         paletteInput.removeAttribute('aria-activedescendant');
         return;
     }
@@ -192,7 +228,7 @@ function renderPalette() {
         <li id="pal-${i}" role="option" aria-selected="${i === activeIndex}" data-index="${i}"
             class="flex items-center justify-between gap-3 px-3 py-2 rounded cursor-pointer text-sm ${i === activeIndex ? 'bg-brand-900 text-brand-700 dark:text-brand-500' : 'text-stone-700 dark:text-stone-300'}">
             <span class="truncate">${item.label}</span>
-            <span class="font-mono text-xs text-stone-500 dark:text-stone-400 shrink-0">${item.kind}</span>
+            <span class="font-mono text-xs text-stone-500 dark:text-stone-400 shrink-0">${t(item.kind)}</span>
         </li>`).join('');
     paletteInput.setAttribute('aria-activedescendant', `pal-${activeIndex}`);
     document.getElementById(`pal-${activeIndex}`).scrollIntoView({ block: 'nearest' });
@@ -263,7 +299,7 @@ function blockHeader(title, href, linkText) {
 function statusBadge(status) {
     if (!status) return '';
     return `<span class="inline-flex items-center gap-1.5 font-mono text-xs text-stone-600 dark:text-stone-400">
-        <span class="w-1.5 h-1.5 rounded-full ${statusDot[status] || 'bg-stone-400'}" aria-hidden="true"></span>${status}
+        <span class="w-1.5 h-1.5 rounded-full ${statusDot[status] || 'bg-stone-400'}" aria-hidden="true"></span>${t(status)}
     </span>`;
 }
 
@@ -274,7 +310,7 @@ function renderHome() {
     app.innerHTML = `
         <!-- Intro -->
         <section class="flex flex-col sm:flex-row gap-6 sm:gap-10 sm:items-center mb-14">
-            <img src="${profile.avatar}" alt="Portrait of ${profile.name}" width="224" height="224"
+            <img src="${profile.avatar}" alt="${t('Portrait of')} ${profile.name}" width="224" height="224"
                 class="w-36 h-36 sm:w-56 sm:h-56 object-cover rounded-lg border border-stone-200 dark:border-stone-800 bg-stone-100 dark:bg-stone-800 shrink-0">
             <div>
                 <p class="prompt mb-2">whoami</p>
@@ -293,7 +329,7 @@ function renderHome() {
         <section class="mb-14" aria-labelledby="now-title">
             <a href="${postHref(focus.linkTarget)}" class="card group block p-6">
                 <p class="font-mono text-xs uppercase tracking-wider flex items-center gap-2 mb-3 text-brand-700 dark:text-brand-500">
-                    <span class="status-dot w-2 h-2 rounded-full bg-brand-500" aria-hidden="true"></span> Now
+                    <span class="status-dot w-2 h-2 rounded-full bg-brand-500" aria-hidden="true"></span> ${t('Now')}
                 </p>
                 <h2 id="now-title" class="text-xl font-semibold text-stone-900 dark:text-white mb-2">${focus.title}</h2>
                 <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-4 max-w-2xl">${focus.description}</p>
@@ -305,7 +341,7 @@ function renderHome() {
 
         <!-- Projects: the ones with a photo as cards, the rest as rows -->
         <section class="mb-14">
-            ${blockHeader('Projects', '?section=projects', 'all projects')}
+            ${blockHeader(t('Projects'), '?section=projects', t('all projects'))}
             <ul class="grid md:grid-cols-3 gap-4 mb-4">
                 ${projects.filter(p => p.image).map(p => `
                 <li>
@@ -333,7 +369,7 @@ function renderHome() {
 
         <!-- Latest log entries -->
         <section>
-            ${blockHeader('Latest log entries', '?section=blog', 'all posts')}
+            ${blockHeader(t('Latest log entries'), '?section=blog', t('all posts'))}
             <ul class="border-t border-stone-200 dark:border-stone-800">
                 ${latestEntries(4).map(({ post, entry }) => `
                 <li class="border-b border-stone-200 dark:border-stone-800">
@@ -357,7 +393,7 @@ function renderProjects() {
 
     const cards = projects.map(project => {
         const wide = project === lastOdd || Boolean(project.image);
-        const slug = slugify(project.title);
+        const slug = project.slug;
         const hasRepo = project.github && project.github.startsWith('http');
         const post = project.relatedPostId && findPost(project.relatedPostId);
         const specs = Object.entries(project.specs || {});
@@ -383,8 +419,8 @@ function renderProjects() {
                     `).join('')}
                 </dl>` : ''}
                 <div class="flex items-center justify-between gap-4 mt-4 text-sm">
-                    ${post ? `<span class="inline-flex items-center gap-1 font-medium text-brand-600 dark:text-brand-500">Read the log ${icon('arrow-right')}</span>` : '<span></span>'}
-                    ${hasRepo ? `<a href="${project.github}" target="_blank" rel="noopener" class="relative z-10 inline-flex items-center gap-1.5 py-3 -my-3 text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500">${icon('github')} Source</a>` : ''}
+                    ${post ? `<span class="inline-flex items-center gap-1 font-medium text-brand-600 dark:text-brand-500">${t('Read the log')} ${icon('arrow-right')}</span>` : '<span></span>'}
+                    ${hasRepo ? `<a href="${project.github}" target="_blank" rel="noopener" class="relative z-10 inline-flex items-center gap-1.5 py-3 -my-3 text-stone-600 dark:text-stone-400 hover:text-brand-600 dark:hover:text-brand-500">${icon('github')} ${t('Source')}</a>` : ''}
                 </div>
                 </div>
             </div>
@@ -399,9 +435,9 @@ function renderProjects() {
             : `<article id="${slug}" class="card relative scroll-mt-24 flex flex-col ${wide ? 'md:col-span-2' : ''}">${body}</article>`;
     }).join('');
 
-    app.innerHTML = pageHeader('Projects', 'ls ~/projects', 'Discover what I am fiddling with.')
+    app.innerHTML = pageHeader(t('Projects'), `ls ${t('~/projects')}`, t('Discover what I am fiddling with.'))
         + `<div class="grid grid-cols-1 md:grid-cols-2 gap-6">${cards}</div>`;
-    return 'Projects';
+    return t('Projects');
 }
 
 function renderResume() {
@@ -414,7 +450,7 @@ function renderResume() {
             </div>
             <p class="text-stone-700 dark:text-stone-300 mb-2">${job.company}</p>
             <p class="rich text-sm leading-relaxed text-stone-600 dark:text-stone-400">${job.details}</p>
-            ${job.relatedPostId ? `<a href="${postHref(job.relatedPostId)}" class="link print:hidden inline-flex items-center gap-1.5 mt-2 py-2 text-sm">${icon('book')} Read the log</a>` : ''}
+            ${job.relatedPostId ? `<a href="${postHref(job.relatedPostId)}" class="link print:hidden inline-flex items-center gap-1.5 mt-2 py-2 text-sm">${icon('book')} ${t('Read the log')}</a>` : ''}
         </li>
     `).join('');
 
@@ -440,37 +476,37 @@ function renderResume() {
     `).join('');
 
     app.innerHTML = `<div class="hidden print:block mb-4"><p class="text-3xl font-semibold">${profile.name}</p><p class="text-lg">${profile.title}</p></div>
-        <div class="print:hidden">${pageHeader('Resume', 'cat ~/resume')}</div>`
+        <div class="print:hidden">${pageHeader(t('Resume'), `cat ${t('~/resume')}`)}</div>`
         + `
         <div class="mb-12 max-w-2xl flex flex-col sm:flex-row sm:justify-between items-start gap-4">
-            <ul class="font-mono text-xs tracking-tight sm:tracking-normal" aria-label="Contact">${contact}</ul>
+            <ul class="font-mono text-xs tracking-tight sm:tracking-normal" aria-label="${t('Contact')}">${contact}</ul>
             <button type="button" onclick="print()"
-                class="print:hidden shrink-0 min-h-11 px-4 rounded border border-stone-300 dark:border-stone-700 font-mono text-xs text-stone-700 dark:text-stone-300 hover:border-brand-500 dark:hover:border-brand-500 transition">Save as PDF</button>
+                class="print:hidden shrink-0 min-h-11 px-4 rounded border border-stone-300 dark:border-stone-700 font-mono text-xs text-stone-700 dark:text-stone-300 hover:border-brand-500 dark:hover:border-brand-500 transition">${t('Save as PDF')}</button>
         </div>
 
         <section class="mb-12">
-            <h2 class="label mb-4">About</h2>
+            <h2 class="label mb-4">${t('About')}</h2>
             <p class="max-w-2xl leading-relaxed text-stone-700 dark:text-stone-300">${profile.bio}</p>
             ${profile.quote ? `<p class="print:hidden mt-4 text-sm text-stone-500 dark:text-stone-400">“${profile.quote}” — ${profile.quoteAuthor}</p>` : ''}
         </section>
 
         <section class="mb-12">
-            <h2 class="label mb-6">Education</h2>
+            <h2 class="label mb-6">${t('Education')}</h2>
             <ol class="max-w-2xl">${jobs}</ol>
         </section>
 
         <section class="mb-12">
-            <h2 class="label mb-4">Projects</h2>
+            <h2 class="label mb-4">${t('Projects')}</h2>
             <ul class="max-w-2xl border-t border-stone-200 dark:border-stone-800">${projectRows}</ul>
         </section>
 
         ${skillRows ? `
         <section class="break-inside-avoid">
-            <h2 class="label mb-4">Skills &amp; languages</h2>
+            <h2 class="label mb-4">${t('Skills & languages')}</h2>
             <dl class="max-w-2xl grid grid-cols-[8rem_1fr] sm:grid-cols-[10rem_1fr] text-sm border-t border-stone-200 dark:border-stone-800">${skillRows}</dl>
         </section>` : ''}
     `;
-    return 'Resume';
+    return t('Resume');
 }
 
 function renderBlog(postId = null) {
@@ -484,17 +520,17 @@ function renderBlog(postId = null) {
                 <span class="font-mono text-xs text-stone-500 dark:text-stone-400 whitespace-nowrap">${postDate(p)}</span>
             </div>
             <p class="text-sm leading-relaxed text-stone-600 dark:text-stone-400 mb-3">${p.excerpt}</p>
-            <p class="font-mono text-xs text-stone-500 dark:text-stone-400">${p.entries.length} ${p.entries.length === 1 ? 'entry' : 'entries'}</p>
+            <p class="font-mono text-xs text-stone-500 dark:text-stone-400">${p.entries.length} ${t(p.entries.length === 1 ? 'entry' : 'entries')}</p>
         </a>
     `).join('');
 
-    app.innerHTML = pageHeader('Logs & Notes', 'ls ~/blog', 'Running logs of what I build and learn, newest first.')
+    app.innerHTML = pageHeader(t('Logs & Notes'), 'ls ~/blog', t('Running logs of what I build and learn, newest first.'))
         + `<div class="space-y-4">${cards}</div>`;
     return 'Blog';
 }
 
 // Network map for a post's `topology` (see the HomeLab post in data.js)
-function renderTopology(t) {
+function renderTopology(map) {
     const chips = items => `<ul class="nm-chips">${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 
     const pool = p => {
@@ -505,7 +541,7 @@ function renderTopology(t) {
             <div>
                 <p class="nm-label">Pool “${p.name}” · ${p.layout}</p>
                 <div class="nm-disks" aria-hidden="true">${disks}</div>
-                <p class="nm-small">${p.disks} × ${p.diskSize}, ${p.usable} usable, ${parity === 1 ? 'one disk' : `${parity} disks`} of parity · ${p.snapshots} snapshots</p>
+                <p class="nm-small">${p.disks} × ${p.diskSize}, ${p.usable} ${t('usable')}, ${parity === 1 ? t('one disk') : `${parity} ${t('disks')}`} ${t('of parity')} · ${spanish ? `snapshots ${p.snapshots}` : `${p.snapshots} snapshots`}</p>
             </div>`;
     };
 
@@ -529,10 +565,10 @@ function renderTopology(t) {
         </div>`;
 
     return `
-        <figure class="netmap" aria-label="Network map">
-            <ol class="nm-uplink">${t.uplink.map(u => `<li>${u}</li>`).join('')}</ol>
-            <div class="nm-nodes">${t.nodes.map(node).join('')}</div>
-            ${t.note ? `<p class="nm-note"><span class="nm-label inline">Power</span> ${t.note}</p>` : ''}
+        <figure class="netmap" aria-label="${t('Network map')}">
+            <ol class="nm-uplink">${map.uplink.map(u => `<li>${u}</li>`).join('')}</ol>
+            <div class="nm-nodes">${map.nodes.map(node).join('')}</div>
+            ${map.note ? `<p class="nm-note"><span class="nm-label inline">${t('Power')}</span> ${map.note}</p>` : ''}
         </figure>`;
 }
 
@@ -542,8 +578,8 @@ function renderPost(post) {
     const n = post.entries.length;
 
     const toc = n > 2 ? `
-        <nav aria-label="Entries" class="mb-10 p-4 rounded-lg border border-stone-200 dark:border-stone-800">
-            <p class="label mb-2">Entries</p>
+        <nav aria-label="${t('Entries')}" class="mb-10 p-4 rounded-lg border border-stone-200 dark:border-stone-800">
+            <p class="label mb-2">${t('Entries')}</p>
             <ol class="text-sm">
                 ${post.entries.map(e => `
                 <li><a href="#${entryId(e)}" class="group grid grid-cols-[6.5rem_1fr] gap-3 py-1.5">
@@ -558,7 +594,7 @@ function renderPost(post) {
             <p class="font-mono text-xs text-stone-500 dark:text-stone-400 mb-1">${e.date}</p>
             <h2 class="group text-xl font-semibold text-stone-900 dark:text-white mb-4">
                 ${e.title}
-                <a href="#${entryId(e)}" aria-label="Link to this entry" class="ml-1 inline-flex align-middle text-base text-stone-400 dark:text-stone-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-brand-600 dark:hover:text-brand-500">${icon('hash')}</a>
+                <a href="#${entryId(e)}" aria-label="${t('Link to this entry')}" class="ml-1 inline-flex align-middle text-base text-stone-400 dark:text-stone-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-brand-600 dark:hover:text-brand-500">${icon('hash')}</a>
             </h2>
             <div class="post-body">${e.body}</div>
         </section>
@@ -571,13 +607,13 @@ function renderPost(post) {
                 <p class="prompt mb-2 break-all">cat ~/blog/${slug}.md</p>
                 <h1 tabindex="-1" class="text-3xl font-semibold tracking-tight text-stone-900 dark:text-white mb-3 focus:outline-none">${post.title}</h1>
                 <p class="flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-stone-500 dark:text-stone-400">
-                    <span>updated ${postDate(post)}</span>
-                    <span>${n} ${n === 1 ? 'entry' : 'entries'}</span>
-                    ${project ? `<a href="${projectHref(project)}" class="link">~/projects/${slugify(project.title)}</a>` : ''}
+                    <span>${t('updated')} ${postDate(post)}</span>
+                    <span>${n} ${t(n === 1 ? 'entry' : 'entries')}</span>
+                    ${project ? `<a href="${projectHref(project)}" class="link">${t('~/projects')}/${project.slug}</a>` : ''}
                 </p>
             </header>
             ${post.intro ? `<p class="max-w-2xl text-lg leading-relaxed text-stone-700 dark:text-stone-300 mb-8">${post.intro}</p>` : ''}
-            ${post.topology ? `<section class="mb-12" aria-labelledby="overview-title"><h2 id="overview-title" class="label mb-3">System overview</h2>${renderTopology(post.topology)}</section>` : ''}
+            ${post.topology ? `<section class="mb-12" aria-labelledby="overview-title"><h2 id="overview-title" class="label mb-3">${t('System overview')}</h2>${renderTopology(post.topology)}</section>` : ''}
             <div class="max-w-2xl">
                 ${toc}
                 ${entries}
