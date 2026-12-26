@@ -27,7 +27,7 @@ const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '
 // ==========================================
 //             LANGUAGE
 // ==========================================
-// index.html loads data.es.js only for Spanish browsers. Whatever has no Spanish text stays in English.
+// index.html loads data.es.js only when the page should be in Spanish. Whatever has no Spanish text stays in English.
 
 // Links are built from the English titles, so they are the same in both languages
 [...projects, ...blogPosts, ...blogPosts.flatMap(post => post.entries)].forEach(x => { x.slug = slugify(x.title); });
@@ -58,6 +58,15 @@ if (spanish) {
         el.childNodes.forEach(n => { if (n.nodeType === Node.TEXT_NODE) n.data = n.data.replace(/\S.*\S/, t); });
     });
 }
+
+// The button offers the other language
+document.querySelectorAll('[data-lang-toggle]').forEach(b => {
+    if (spanish) b.lang = 'en';
+    b.addEventListener('click', () => {
+        try { localStorage.setItem('lang', spanish ? 'en' : 'es'); } catch (e) { }
+        location.reload();
+    });
+});
 
 const postSlug = post => post.slug;
 const postDate = post => post.entries.reduce((max, e) => e.date > max ? e.date : max, '');

@@ -1,5 +1,5 @@
 /**
- * Spanish version of data.js. Only loaded when the browser's first language is Spanish.
+ * Spanish version of data.js. Loaded when the browser's first language is Spanish, or when picked with the language button.
  *
  * Anything missing here is shown in English, so a new project or entry can go in data.js first.
  * - projects: by `code` · posts: by `id` · education: by English `company` · entries: by English `title`
@@ -442,6 +442,10 @@ const es = {
         "~/home": "~/inicio",
         "~/projects": "~/proyectos",
         "~/resume": "~/cv",
+        // The language button names the other language
+        "ES": "EN",
+        "Español (ES)": "English (EN)",
+        "Español": "English",
         "Skip to content": "Saltar al contenido",
         "Main": "Principal",
         "search": "buscar",

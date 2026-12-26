@@ -71,13 +71,15 @@
 
                     <button type="button" data-open-palette
                         class="ml-3 flex items-center gap-2 font-mono text-xs px-2.5 py-1.5 rounded border border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400 hover:border-brand-500 dark:hover:border-brand-500 transition">
-                        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg> search
+                        <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg> <span class="max-lg:sr-only">search</span>
                         <kbd class="px-1 rounded bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400">/</kbd>
                     </button>
                     <button type="button" data-theme-toggle aria-label="Toggle theme"
                         class="w-11 h-11 inline-flex items-center justify-center rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition text-stone-600 dark:text-stone-400">
                         <svg class="icon" aria-hidden="true"><use class="theme-icon" href="#i-sun" /></svg>
                     </button>
+                    <button type="button" data-lang-toggle lang="es" aria-label="Español (ES)"
+                        class="w-11 h-11 inline-flex items-center justify-center rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition font-mono text-xs text-stone-600 dark:text-stone-400">ES</button>
                 </div>
 
                 <!-- Mobile controls -->
@@ -104,6 +106,7 @@
             <a href="?section=projects" data-section="projects" class="nav-link block py-3">~/projects</a>
             <a href="?section=resume" data-section="resume" class="nav-link block py-3">~/resume</a>
             <a href="?section=blog" data-section="blog" class="nav-link block py-3">~/blog</a>
+            <button type="button" data-lang-toggle lang="es" class="nav-link block w-full text-left py-3 border-t border-stone-200 dark:border-stone-800">Español</button>
         </div>
     </nav>
 
@@ -142,8 +145,10 @@
     <!-- App Scripts -->
     <script src="assets/js/data.js"></script>
     <script>
-        // Spanish browsers get the Spanish text; everyone else gets English
-        if (/^es\b/i.test(navigator.language)) document.write('<script src="assets/js/data.es.js"><\/script>');
+        // The language picked with the button wins; otherwise Spanish browsers get Spanish and everyone else English
+        let lang = navigator.language;
+        try { lang = localStorage.getItem('lang') || lang; } catch (e) { }
+        if (/^es\b/i.test(lang)) document.write('<script src="assets/js/data.es.js"><\/script>');
     </script>
     <script src="assets/js/app.js"></script>
     <script data-goatcounter="https://fatamorgana.goatcounter.com/count"
